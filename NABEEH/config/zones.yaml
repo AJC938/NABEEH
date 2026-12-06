@@ -1,0 +1,10 @@
+# Polygons in the live dashboard image coordinate system.
+zones:
+  cam04_density_1:
+    label: "demo"
+    max_people: 1
+    points: [[330, 0], [960, 0], [960, 540], [330, 540]]
+  cam04_density_2:
+    label: "1"
+    max_people: 5
+    points: [[252, 44], [602, 44], [602, 358], [252, 358]]

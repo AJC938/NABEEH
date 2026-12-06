@@ -1,0 +1,31 @@
+# Live Hikvision inputs. Enter camera logins in the local dashboard.
+main: cam04
+next_camera_number: 6
+groups:
+  Observation:
+    main: cam05
+cameras:
+  cam04:
+    name: Hikvision 1
+    area: Observation
+    sentry_id: CAM_A
+    source: rtsp://192.168.1.101:554/Streaming/Channels/101
+    recorded:
+    - - '2026-12-05'
+      - '2026-12-05'
+    - - '2026-12-05'
+      - '2026-12-05'
+    - - '2026-12-05'
+      - '2026-12-05'
+  cam05:
+    name: Hikvision 2
+    area: Observation
+    sentry_id: CAM_B
+    source: rtsp://192.168.1.102:554/Streaming/Channels/101
+    recorded:
+    - - '2026-12-05'
+      - '2026-12-05'
+    - - '2026-12-05'
+      - '2026-12-05'
+    - - '2026-12-05'
+      - '2026-12-05'

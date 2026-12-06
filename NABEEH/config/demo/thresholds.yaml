@@ -1,0 +1,113 @@
+# All tunable numbers live here. Units: pixels, seconds, frames.
+
+pipeline:
+  db_path: data/tracks.db
+  crops_dir: data/crops
+  output_dir: data/output
+  model: yolo11s.pt          # CPU only: yolo11n.pt is ~2-3x faster but misses more small people
+  imgsz: 960                 # MOT17 has many small people; 640 misses them
+  conf: 0.1                  # low on purpose: ByteTrack uses low-score boxes in its second matching step
+  tracker: config/trackers/bytetrack_long.yaml   # chosen by eval/compare_trackers.py; a track is closed after `track_buffer` frames unseen
+  flush_every_frames: 30     # write detections + upsert active tracks this often
+
+classes:                     # COCO class ids -> our class names
+  person: [0]
+  bag: [24, 26, 28]          # backpack, handbag, suitcase
+
+crops:
+  per_track: 5               # keep the N largest crops of each person
+  min_gap_frames: 10         # only consider a new crop every N frames per track
+  min_height_px: 64          # skip tiny crops
+  edge_margin_px: 2          # skip boxes cut off by the image border
+
+reid:                        # OSNet appearance vectors (body + clothing, no faces)
+  model: osnet_ain_x1_0      # OSNet-AIN: torchreid's model for unseen camera domains
+  weights: data/weights/osnet_ain_x1_0_msmt17.pth   # pretrained on MSMT17 (torchreid model zoo)
+  batch_size: 32
+
+stitching:                   # reconnect a new track to a person who vanished on the same camera
+  enabled: true
+  max_gap_s: 5.0             # only people who disappeared at most this long before
+  decide_after_frames: 10    # decide once the new track was seen this many frames (or ended)
+  min_similarity: 0.75       # OSNet cosine similarity needed to reconnect
+  min_margin: 0.10           # and it must beat the 2nd-best candidate by this much (look-alikes: don't guess)
+                             # chosen with eval/eval_stitching.py sweep on MOT17 (tuned on the eval data!)
+  max_jump_heights: 1.0      # allowed foot-point jump in box heights, even with no time gap
+  max_speed_heights_per_s: 1.5   # plus this much per second of gap (walking ~0.8 heights/s)
+
+clip:                        # text search: CLIP image vector per person (pipeline) vs text vector
+  model: openai/clip-vit-base-patch32   # pretrained, via transformers (Hugging Face)
+  batch_size: 32
+  prompt: "a photo of {}"    # the translated description goes into {}
+
+translation:
+  model: Helsinki-NLP/opus-mt-ar-en      # pretrained MarianMT, Arabic -> English
+
+whisper:
+  model: openai/whisper-small            # base is poor at Arabic; medium is too slow on this CPU
+  language: arabic
+  min_rms: 0.005             # quieter audio counts as silence (Whisper invents text on silence)
+
+search:                      # photo / text / voice search (operator confirms every result)
+  top_k: 5
+  person_conf: 0.4           # YOLO confidence to find the person(s) in an uploaded photo
+  query_dir: data/queries    # query photos are kept here (private data, not committed)
+
+overlay:
+  width: 960                 # check video is downscaled to this width
+
+replay:                      # src/features/runner.py: steps a clock over the stored results
+  step_s: 1.0                # every feature is updated once per step (density counts "per second")
+
+alerts:                      # rules per feature (src/alerts/alerts.py), seconds
+  # min_duration_s: the condition must be reported at every step for this long before an alert is raised
+  # cooldown_s: a report within this long after the alert's last report extends it (no new alert)
+  # Short on purpose: the MOT17 clips last only 17-35 s. A real mall would use e.g. 30 s / 5 min.
+  density: {min_duration_s: 3, cooldown_s: 10}
+  occupancy: {min_duration_s: 3, cooldown_s: 10}       # a camera / group over its people limit
+  hazard: {min_duration_s: 1, cooldown_s: 10}          # inside at 2 steps in a row
+  unaccompanied: {min_duration_s: 5, cooldown_s: 10}   # T: alone for 5 s (a mall would use ~30-60 s)
+
+density:                     # src/features/density.py: people whose foot point is inside a zone
+  window_s: 1.0              # count = average number of people in the zone over the frames of the last window
+  # A zone's limit is normally set on the dashboard's Settings page ("no more than N people":
+  # zones.yaml `max_people`, else cameras.yaml `default_limits.area`). The two-level limits below
+  # are only used for zones without one.
+  limits:                    # zone -> count (people) that raises a medium / high alert
+    # MOT17 test scenario: chosen from the true counts (eval_density) so each zone is crowded
+    # for part of the clip. A real mall would use the area's safe capacity.
+    cam01_density_1: {medium: 8, high: 10}
+    cam02_density_1: {medium: 27, high: 30}
+    cam03_density_1: {medium: 9, high: 11}
+
+occupancy:                   # src/features/occupancy.py: people in a whole camera picture / in a group of cameras
+  window_s: 1.0              # count = average number of people in the picture over the frames of the last window
+                             # (the limits are set on the dashboard's Settings page: config/cameras.yaml)
+
+child:                       # src/features/child.py: box height vs. an adult's height at the same place
+  reference_file: config/height_reference.yaml   # written by: python -m src.features.child --calibrate
+  labels: data/labels/child_adult.yaml           # calibration adults (and the eval's child / adult labels)
+  calibration_min_visibility: 0.9   # calibrate only on labelled adults' boxes at least this visible
+  border_px: 3               # boxes touching the top / bottom image border are cut off: not used
+  min_ref_px: 40             # skip places where an adult would be under this many pixels tall (too far)
+  min_boxes: 10              # a person gets a score once this many usable boxes were seen
+  # ratio = box height / adult height at that place (median over the person's usable boxes).
+  # Set from human heights before evaluating (adult ~1.70 m): 0.85 ~ 1.45 m, 0.75 ~ 1.28 m, 0.65 ~ 1.10 m.
+  adult_ratio: 0.85          # ratio at or above this -> child_score 0
+  child_ratio: 0.65          # ratio at or below this -> child_score 1; is_child = child_score >= 0.5 (ratio <= 0.75)
+
+hazard:                      # src/features/hazard.py: a child's foot point inside a hazard zone
+  window_s: 1.0              # a person's position = their latest box in the last window
+  min_child_score: 0.5       # who counts as a child (same cut as tracks.is_child)
+
+unaccompanied:               # src/features/unaccompanied.py: a child with no adult nearby
+  window_s: 1.0              # positions = everyone's latest box in the last window
+  min_child_score: 0.5
+  max_distance_heights: 2.0  # nearby = foot points within 2 adult heights (~3.4 m): pixels divided by the
+                             # reference adult height at the child's position (no floor plan)
+
+eval:
+  iou_threshold: 0.5
+  query_min_height_px: 100   # search eval: query photos cut from ground-truth boxes at least this tall
+  query_min_visibility: 0.6  # ... and at least this visible (MOT17 visibility column)
+  other_time_window_s: 2.0   # "different time" test: hide tracks seen within this many s of the query

@@ -1,0 +1,163 @@
+# Live identity is separate from prerecorded search/stitching and its database.
+enabled: true
+assignment_policy: track_first
+# A visible person without a number waits at most this long for a previous
+# number before a new one is issued.
+recovery_seconds: 2.0
+# A camera whose frames stop for this long loses every binding and starts
+# again. It used to share the recovery limit above.
+blind_seconds: 4.0
+# A new local track standing where a number was lost up to this many seconds
+# ago takes that number at once, without waiting for appearance. The tracker
+# often restarts a person's local track when somebody walks in front. The next
+# clean DIFFER cohort then checks the binding and removes it if it no longer
+# resembles the owner. Beyond two seconds the return must be closer, and the
+# number must not be visible in another camera. 0 turns this off.
+position_rebind_seconds: 10.0
+# Sharing a number between two overlapping cameras by position. Off: the live
+# test of 2026-12-05 showed that it cannot work with these two cameras as it is.
+# The rule assumes that a person's two boxes differ by one constant image
+# offset. Here the offset depends on how far the person is from the cameras
+# (about 710 to 860 pixels), so true pairs did not fit, and the rule stopped
+# itself after the learned pairs disagreed. With true: the offset is learned
+# from numbers that appearance verified in both views at the same moment (at
+# least four agreeing pairs, kept in overlap_map_path). A new track that
+# stands, frame after frame for 0.3 seconds, where a person of the other
+# camera must appear takes that person's number. Only a number with an
+# appearance record is shared, and DIFFER checks it at the first clean cohort.
+# A timeout number issued in the last 15 seconds gives way after 1 second. The
+# shared number is released when the other camera shows it somewhere else for
+# 1 second.
+overlap_handoff: false
+overlap_map_path: data/overlap_map.json
+# One number cannot be on two people at once. overlap_shift says how much
+# further right the second camera shows a person than the first, as a range in
+# frame widths. It is a range because the shift depends on the person's
+# distance from the cameras. Measured on 2026-12-05 for CCTV 4 and CCTV 5:
+# 0.74 to 0.89, and the range below leaves a margin. Appearance may not give a
+# track a number that the other camera shows, at that moment, at a place where
+# the two boxes cannot be one person. When two such tracks already hold one
+# number for a second, the one that got it later gives it up and is checked
+# again. Remove the pair to turn this off.
+overlap_shift:
+  CAM_A:
+    CAM_B: [0.65, 1.0]
+# One line per identity decision (number given, restored, removed, and how
+# long the person waited), to measure recovery on the real cameras.
+event_log_path: data/output/live_identity_events.jsonl
+# A number issued at the deadline has no appearance record yet. When its first
+# clean DIFFER cohort verifies an earlier free number, the track takes that
+# number back instead of becoming a second record for the same person. A cohort
+# that only resembles somebody waits this long for a clearer one before the
+# deadline number is enrolled as a new person. Set late_merge to false to keep
+# every deadline number permanently. The verified number is taken whichever of
+# the two was issued first.
+late_merge: true
+late_merge_seconds: 6.0
+# Two appearance records at least this alike are one person who was enrolled
+# twice. Every fresh view of that person then matches both, the matcher cannot
+# choose, and the person gets a new number again and again. Such records are
+# joined when a clean cohort matches both (the number a track shows is kept,
+# otherwise the earlier one), and no second record this alike a known person
+# is made unless the two were seen side by side. Measured 2026-12-05: records
+# of one person 0.89 to 0.96 alike, of different people at most 0.78. Two
+# records made from very different views of one person were only 0.79 alike
+# while that person's cohorts matched both at 0.86 to 0.91: such records are
+# joined once every clean cohort of one track has matched both at this value
+# for six seconds. Remove the line to keep every record apart.
+duplicate_min_similarity: 0.85
+restart_recovery_seconds: 60.0
+# ByteTrack keeps its local track for 100 analyzed frames between detections.
+raw_return_frames: 100
+raw_return_seconds: 12.0
+handoff_differ: true
+handoff_matcher: legacy_differ
+handoff_partial_pose: false
+existing_id_retention: grace
+# A number that is no longer on anybody is deleted this long after its last
+# sighting, together with its appearance record. A number on a visible person
+# is refreshed every second and never expires.
+unbound_id_retention_seconds: 900
+store_path: ../SPD_crowd/data/live_identities.sqlite3
+sentry_root: ../ai_vision
+differ_weights: weights/differ/eva02_l_bio_best.pth
+# Keep detection and pose responsive on the Mac GPU. The verified float32
+# appearance model runs separately on CPU.
+differ_device: cpu
+# Collect fresh pose/OSNet evidence while one bounded DIFFER batch is running.
+# Frozen cohorts still resolve together on the identity owner thread.
+parallel_differ: true
+# Initial clean cohorts can request at most two deadline-aligned extra frames
+# per second per camera, preserving the three-crop / 0.30-second evidence rule.
+deadline_aware_submission: true
+# Recheck near-threshold poses at native resolution using the same nine-keypoint rule.
+detail_pose_retry: true
+# Release the GPU between crops so the detector can advance.
+differ_gpu_batch_size: 1
+pose_model: models/yolo26n-pose.pt
+osnet_weights: data/weights/osnet_ain_x1_0_msmt17.pth
+osnet_model: osnet_ain_x1_0
+sample_interval_seconds: 0.30
+minimum_observations: 3
+maximum_observations: 5
+# One CPU worker computes every DIFFER vector. A person who already has a
+# profile is refreshed this often; at 2 seconds a few visible people kept the
+# worker busy and a new arrival's recovery evidence queued behind them. While
+# somebody has no number, a due refresh also waits up to half this interval
+# (at most 4 seconds), and a deadline number awaiting its first verdict is
+# sampled every 2 seconds. That priority is prioritize_unnumbered.
+refresh_seconds: 8.0
+prioritize_unnumbered: true
+validation_ttl_seconds: 8.0
+# One dim detection, or a weak untracked box touching a person, used to discard
+# every clean crop and DIFFER vector collected so far. A run of such frames
+# shorter than this now only skips those frames. Another tracked person or a
+# confident untracked one still interrupts at once. 0 restores the old rule.
+evidence_interruption_tolerance_seconds: 0.5
+local_gap_seconds: 1.0
+# A nearby track returning after a crowd interruption must recover an existing
+# ID. This window links new local fragments; a recovery encounter stays guarded
+# until it ends, rather than becoming eligible for a new ID after a timer.
+recovery_fragment_window_seconds: 15.0
+recovery_hint_limit: 512
+local_appearance_veto: 0.65
+# What one OSNet comparison below that value does to a continuously tracked
+# person. "discontinue" removes the number at once (the old rule). "verify"
+# keeps the number, restarts the DIFFER cohort from the changed view, and ends
+# the track only when that cohort also no longer resembles the owner.
+local_appearance_veto_action: verify
+input_timeout_seconds: 1.5
+max_profiles_per_batch: 4
+max_osnet_crops_per_camera: 8
+quality:
+  min_detection_confidence: 0.50
+  min_height: 80
+  min_width: 32
+  border: 2
+  max_overlap: 0.25
+  min_blur: 20
+  min_keypoints: 9
+  keypoint_confidence: 0.50
+association:
+  # Current physical arrangement confirmed by the user on 2026-11-15.
+  # Undeclared camera pairs keep the separate-area handoff policy.
+  camera_relationships:
+    CAM_A:
+      CAM_B: overlapping
+  # Must cover refresh_seconds plus the refresh postponement and one cohort,
+  # so a visible owner's fresh view is always there to check a shared claim.
+  overlap_profile_ttl_seconds: 14.0
+  # Also defer duplicate enrollment when recovery evidence arrives in a
+  # different inference batch from a similar new local track.
+  recovery_profile_ttl_seconds: 15.0
+  recovery_profile_limit: 512
+  match_min_similarity: 0.82
+  uncertain_min_similarity: 0.80
+  assignment_margin: 0.08
+  cohort_min_similarity: 0.82
+  missing_grace_seconds: 0.70
+  min_transition_seconds: 0.0
+  max_transition_seconds: 900.0
+  same_camera_reentry_seconds: 900.0
+  handoff_clock_skew_seconds: 15.0
+  gallery_template_limit: 8

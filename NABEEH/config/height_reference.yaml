@@ -1,0 +1,30 @@
+# Reference adult height per camera: ref_height = a * foot_y + b (pixels).
+# Written by: python -m src.features.child --calibrate (from the calibration adults in
+# data/labels/child_adult.yaml). median_error: typical deviation of an adult box from the line.
+cam01:
+  a: 1.0752
+  adults: 5
+  b: -486.79
+  boxes: 890
+  foot_y_range:
+  - 543
+  - 941
+  median_error: 0.041
+cam02:
+  a: 0.1243
+  adults: 5
+  b: 140.57
+  boxes: 1632
+  foot_y_range:
+  - 160
+  - 1076
+  median_error: 0.024
+cam03:
+  a: 1.8874
+  adults: 5
+  b: -1038.27
+  boxes: 437
+  foot_y_range:
+  - 637
+  - 1072
+  median_error: 0.043

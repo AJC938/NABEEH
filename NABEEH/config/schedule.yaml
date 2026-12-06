@@ -1,0 +1,4 @@
+# Mall opening hours, used by the after-hours feature (Phase 6).
+opening: "10:00"
+closing: "22:00"
+timezone: UTC

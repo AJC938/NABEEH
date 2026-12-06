@@ -1,0 +1,26 @@
+# Zone polygons in image pixels, named <camera>_<type>_<n> (types: density, hazard, staff_entrance).
+# A person is inside when the bottom centre of their box (foot point) is inside the polygon.
+# Check them on a picture: python -m src.features.zones   (writes data/output/zones_<camera>.jpg)
+# max_people (density zones): no more than this many people. Set on the dashboard's Settings page,
+#   which rewrites this file (only this comment block is kept).
+# The hazard zones are stand-ins: MOT17 has no escalators or water. Placed where a mall would have one.
+zones:
+  cam02_density_1:
+    label: "busy walkway, top left"
+    points: [[150, 0], [800, 0], [800, 500], [150, 500]]
+  cam03_density_1:
+    label: "shop entrance, right"
+    points: [[1100, 600], [1920, 600], [1920, 820], [1100, 820]]
+  cam01_hazard_1:
+    label: "fountain (stand-in)"
+    points: [[250, 600], [650, 600], [650, 720], [250, 720]]
+  cam02_hazard_1:
+    label: "road / car lane"
+    points: [[800, 0], [1250, 0], [1500, 1080], [800, 1080]]
+  cam03_hazard_1:
+    label: "escalator landing (stand-in)"
+    points: [[1450, 640], [1920, 640], [1920, 800], [1450, 800]]
+  cam01_density_1:
+    label: "Zone 1"
+    max_people: 20
+    points: [[378, 353], [1030, 353], [1030, 740], [378, 740]]

@@ -1,0 +1,1486 @@
+/* Dashboard look: the NABEEH design system (2026-11-18; black base, light blue for interaction, yellow
+   only for attention; IBM Plex type; no shadows). The rules are written down in DESIGN.md. Streamlit + this CSS only. Keys given to
+   containers/widgets in Python appear as `.st-key-<key>`.
+   Icons are drawn here (Material Symbols font, `content: <icon> / ""` = hidden from screen readers),
+   not with Streamlit's icon option, which screen readers read out as words ("chevron_left"). */
+:root {
+  color-scheme: dark;
+  /* ---- NABEEH design system tokens (design_system_Senior_Project/tokens/tokens.css, Dark = "night") ---- */
+  --bg-000: #0a0b0d;      /* page background; the frame behind camera video */
+  --bg-100: #14171c;      /* cards, panels, side bars, camera tile frames */
+  --bg-200: #1e232b;      /* raised layer: inputs, hovered rows, menus (never text) */
+  --line: #2a303a;        /* hairline dividers only */
+  --line-strong: #6b7588; /* borders of inputs, buttons, focusable controls (>= 3:1) */
+  --ink: #f2f4f7;         /* primary text */
+  --ink-muted: #9aa4b4;   /* secondary text: timestamps, captions, labels */
+  --sky: #6ccaff;         /* interaction: primary button, links, open tab, focus ring, tracking boxes */
+  --sky-soft: #12344d;    /* selected row / chosen camera background */
+  --sky-deep: #1677b8;
+  --yellow: #ffd43b;      /* attention only: a match, a live alert, the "found" badge */
+  --on-accent: #0a0b0d;   /* text on sky fills */
+  --on-yellow: #0a0b0d;   /* text on yellow fills */
+  --yellow-soft: rgba(255, 212, 59, .12);   /* (derived) faint yellow wash behind an alert */
+  --radius-sm: 4px; --radius-md: 8px; --radius-lg: 14px;
+  --space-1: 4px; --space-2: 8px; --space-4: 16px; --space-6: 24px;
+  --font-sans: "IBM Plex Sans Arabic", "Segoe UI", Tahoma, system-ui, sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, Consolas, monospace;
+
+  /* ---- the dashboard's own names, mapped onto the tokens (the rules below use these) ---- */
+  --bg: var(--bg-000);
+  --panel: var(--bg-100);
+  --control: var(--bg-200);
+  --raised: #262c36;      /* (derived: bg-200 one step lighter) hover of a control that is already bg-200 */
+  --line-2: var(--line-strong);
+  --ink-2: var(--ink-muted);
+  --ink-3: var(--ink-muted);   /* the system has two text levels; captions use ink-muted */
+  --accent: var(--sky);
+  --accent-soft: var(--sky-soft);
+  --green: var(--sky);         /* (no green in the palette) LIVE = the system's blue */
+  --red: var(--yellow);        /* (no red in the palette) alerts = yellow */
+  /* camera list states (wall.camera_states): blue = fine, yellow = alert (now or to check), grey = no picture */
+  --st-live: var(--sky);
+  --st-check: var(--yellow);
+  --st-alert: var(--yellow);
+  --st-off: var(--ink-muted);
+  --gap: 10px;            /* the one gutter between panels, cards and bars */
+  --r-panel: var(--radius-lg);   /* corners: panels and cards 14, controls 8, badges 4 */
+  --r-card: var(--radius-lg);
+  --r-ctl: var(--radius-md);
+  --ctl-h: 2.5rem;        /* every control: 35 px (base font 14 px, .streamlit/config.toml) */
+  --head-h: 40px;         /* camera card header (wall.view_css sizes the pictures with it) */
+  --header-h: calc(var(--ctl-h) + 2 * var(--gap));   /* the tab bar at the top: 55 px */
+  --tbar-h: 92px;         /* Records' time bar (wall.playback_bar): controls row + timeline */
+  --list-w: 225px;        /* camera list (wall.camera_panel); the logo area above it is as wide */
+  /* NABEEH: no shadows, no glows, no sheen; layers are told apart by bg-000 -> bg-100 -> bg-200 */
+  --edge: 0 0 #0000;
+  --lift: 0 0 #0000;
+  --sheen: linear-gradient(transparent, transparent);
+  --chosen-fill: var(--sky-soft);   /* chosen tab, layout, mode, camera row */
+  --chosen-edge: transparent;
+  --chosen-ink: var(--sky);         /* chosen tab / mode text and icon */
+  --glow-blue: 0 0 #0000;
+  --glow-text: none;
+  --glass: rgba(10, 11, 13, .82);   /* bars floating over video: bg-000, see-through */
+}
+
+/* ---------- shared helpers ---------- */
+.sr-only,
+:is(.st-key-panel_search, .st-key-play, .st-key-back10, .st-key-fwd10, .st-key-to_start, .st-key-to_end,
+    .st-key-layout_bar) button [data-testid="stMarkdownContainer"],
+.st-key-bell button strong {
+  position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important;
+  margin: -1px !important; overflow: hidden !important; clip: rect(0, 0, 0, 0) !important;
+  white-space: nowrap !important; border: 0 !important;
+}
+.ms,
+:is(.st-key-nav_live a, .st-key-nav_records a, .st-key-nav_search a, .st-key-nav_settings a,
+    .st-key-panel_search button, [class*="st-key-grp_"] button, [class*="st-key-pick_cam"] button, .st-key-back button,
+    .st-key-bell button, .st-key-layout_bar button, .st-key-mode_bar button,
+    .st-key-cam_query_box [data-testid="stTextInputRootElement"])::before {
+  font-family: "Material Symbols Rounded"; font-weight: 400; font-style: normal; font-size: 20px; line-height: 1;
+  letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr; display: inline-block;
+  font-feature-settings: "liga"; -webkit-font-smoothing: antialiased;
+}
+:is(.st-key-nav_live a, .st-key-nav_records a, .st-key-nav_search a, .st-key-nav_settings a,
+    .st-key-panel_search button, [class*="st-key-grp_"] button, [class*="st-key-pick_cam"] button, .st-key-back button,
+    .st-key-bell button, .st-key-layout_bar button, .st-key-mode_bar button,
+    .st-key-cam_query_box [data-testid="stTextInputRootElement"])::before {
+  content: var(--icon) / "";
+}
+.st-key-nav_live {--icon: "videocam";}
+.st-key-nav_records {--icon: "video_library";}
+.st-key-nav_search {--icon: "person_search";}
+.st-key-nav_settings {--icon: "settings";}
+.st-key-panel_search {--icon: "search";}
+[class*="st-key-grp_"] {--chev: "expand_more";}   /* folded: chevron_right (wall.view_css) */
+[class*="st-key-pick_cam"] {--icon: "photo_camera";}   /* (like the reference list) */
+.st-key-back {--icon: "arrow_back";}
+.st-key-bell {--icon: "notifications";}
+.st-key-cam_query_box {--icon: "search";}
+.st-key-layout_bar button:nth-of-type(1) {--icon: "space_dashboard";}
+.st-key-layout_bar button:nth-of-type(2) {--icon: "view_column";}   /* 3 per row */
+.st-key-mode_bar button:nth-of-type(1) {--icon: "videocam";}
+.st-key-mode_bar button:nth-of-type(2) {--icon: "route";}
+.st-key-mode_bar button:nth-of-type(3) {--icon: "groups";}
+.st-key-mode_bar button:nth-of-type(4) {--icon: "person_search";}
+:is(.st-key-back, .st-key-bell, .st-key-mode_bar) button::before {font-size: 18px; margin-right: 6px;}
+.st-key-cam_query_box [data-testid="stTextInputRootElement"]::before {align-self: center; margin-left: 10px; color: var(--ink-3); font-size: 18px;}
+button, a, [role="button"] {touch-action: manipulation; -webkit-tap-highlight-color: rgba(255, 255, 255, .15);}
+h1, h2, h3 {text-wrap: balance;}
+.st-key-bell button, .clock, .pill, .mode-note, [data-testid="stSliderThumbValue"] {font-variant-numeric: tabular-nums;}
+
+/* ---------- page frame: no Streamlit header, no outer padding, no sidebar ---------- */
+header[data-testid="stHeader"], [data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"] {display: none;}
+.stApp, [data-testid="stMain"] {background: var(--bg);}
+[data-testid="stMain"] {scroll-padding-bottom: 90px;}   /* the Records time bar never covers what has focus */
+[data-testid="stMainBlockContainer"] {padding: 0 !important; max-width: 100% !important;}
+[data-testid="stElementContainer"]:has(> .stMarkdown style) {display: none;}   /* the <style> blocks */
+/* no dimming while the pictures update (Streamlit fades elements that are being redrawn) */
+.st-key-shell [data-stale="true"] {opacity: 1 !important; transition: none !important;}
+.st-key-shell {gap: 0 !important; min-height: 100vh; overflow: visible !important;}
+.st-key-body {min-width: 0;}
+/* skip link: hidden until a keyboard user tabs to it */
+[data-testid="stElementContainer"]:has(.skip-link), [data-testid="stElementContainer"]:has(#main-content) {
+  position: absolute; width: 0; height: 0; overflow: visible;
+}
+.skip-link {
+  position: fixed; left: 12px; top: -60px; z-index: 1000; padding: 8px 14px; border-radius: var(--r-ctl);
+  background: var(--accent); color: var(--on-accent) !important; text-decoration: none; font-weight: 500;
+}
+.skip-link:focus {top: 12px;}
+
+/* ---------- controls (all pages): one height, one fill, one border ---------- */
+[data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"] {min-height: var(--ctl-h); font-weight: 500;}
+[data-testid="stBaseButton-primary"] {color: var(--on-accent);}   /* white button: dark text */
+/* chosen values in a multi-select (Alerts filters): grey chips, not white on white */
+[data-testid="stMultiSelect"] [data-tag] {
+  background: var(--raised) !important; color: var(--ink) !important; border: 1px solid var(--line-2);
+}
+[data-testid="stMultiSelect"] [data-tag] :is(span, button) {color: var(--ink) !important;}
+[data-testid="stBaseButton-secondary"] {background: var(--control); border: 1px solid var(--line); color: var(--ink);}
+[data-testid="stBaseButton-secondary"]:hover:not(:disabled) {background: var(--raised); border-color: var(--line-2); color: #fff;}
+[data-testid="stBaseButton-secondary"]:focus-visible, [data-testid="stBaseButton-primary"]:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 2px; box-shadow: none;
+}
+:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"]):active:not(:disabled) {transform: translateY(1px);}
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stTextInputRootElement"], [data-baseweb="textarea"] {
+  background: var(--control) !important; border-color: var(--line) !important; border-radius: var(--r-ctl) !important;
+}
+[data-baseweb="input"] input, [data-baseweb="textarea"] textarea {background: transparent !important;}
+[data-baseweb="input"]:focus-within, [data-baseweb="select"] > div:focus-within, [data-baseweb="textarea"]:focus-within {
+  border-color: var(--accent) !important;
+}
+/* segmented bars (mode, layout): one track, the chosen part raised and white */
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] {
+  background: var(--control); border: 1px solid var(--line); border-radius: var(--r-ctl); padding: 3px; gap: 2px;
+  height: var(--ctl-h); box-sizing: border-box; align-items: stretch;
+}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button {
+  min-height: 0 !important; height: auto; padding: 0 12px; border: 0 !important; border-radius: 6px !important;
+  background: transparent; color: var(--ink-2); box-shadow: none; transition: background .15s, color .15s;
+}
+.st-key-layout_bar [role="radiogroup"] button {padding: 0 9px;}
+.st-key-layout_bar [role="radiogroup"] button::before {font-size: 21px;}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button:hover {background: var(--raised); color: var(--ink);}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button[aria-checked="true"] {background: var(--accent-soft); color: #fff;}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button[aria-checked="true"]::before {color: var(--accent);}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button p {font-size: 13px; font-weight: 500;}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button:focus-visible {outline: 2px solid var(--accent); outline-offset: 1px;}
+
+/* ---------- the tab bar at the top (like the reference): name, then the pages; a camera page's
+   buttons sit at its right end (.st-key-top_bar below). It stays in place if the page scrolls. ---------- */
+[data-testid="stLayoutWrapper"]:has(> .st-key-header), .st-key-header {position: sticky; top: 0; z-index: 7;}
+.st-key-header {
+  height: var(--header-h) !important; min-height: var(--header-h); box-sizing: border-box; padding: 0 var(--gap);
+  gap: 4px !important; background: var(--bg); flex-wrap: nowrap !important; align-items: center;
+}
+/* as wide as the camera list (+ the gap), so the first tab starts exactly where the cameras start */
+.brand {
+  display: flex; align-items: center; gap: 10px; width: var(--list-w); margin-right: calc(var(--gap) - 4px);
+  padding-left: 6px; box-sizing: border-box; white-space: nowrap; overflow: hidden;
+}
+.brand .ms {font-size: 26px; color: var(--ink); font-variation-settings: "FILL" 1;}
+.brand-name {font-size: 16px; font-weight: 500; color: var(--ink); letter-spacing: .01em;}
+.st-key-header [data-testid="stPageLink"] a {
+  flex-direction: row; gap: 8px; height: var(--ctl-h); box-sizing: border-box; padding: 0 16px; border-radius: var(--r-ctl);
+  align-items: center; color: var(--ink-2); background: transparent; transition: background .15s, color .15s;
+}
+.st-key-header [data-testid="stPageLink"] a::before {font-size: 19px;}
+.st-key-header [data-testid="stPageLink"] a :is(span, p) {font-size: 14px; font-weight: 500; color: inherit; white-space: nowrap;}
+.st-key-header [data-testid="stPageLink"] a:hover {background: var(--control); color: var(--ink);}
+.st-key-header [data-testid="stPageLink"] a:focus-visible {outline: 2px solid var(--accent); outline-offset: 2px;}
+/* (the open page's tab: app.nav_css) */
+
+/* ---------- camera list (left, under the blank name area), like the reference's list: a title
+   with a search button on the panel, the tree in its own lighter box (folder rows that fold, cameras
+   indented with a CCTV icon) ---------- */
+/* it stays in place while the pictures scroll (sticky on Streamlit's wrapper around it) */
+[data-testid="stLayoutWrapper"]:has(> .st-key-cam_panel) {
+  position: sticky; top: var(--header-h); align-self: flex-start; z-index: 6; height: calc(100vh - var(--header-h));
+}
+.st-key-cam_panel {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: none;
+  height: calc(100vh - var(--header-h) - var(--gap)); margin: 0 0 var(--gap); padding: 8px 5px 5px; gap: 8px !important;
+}
+[data-testid="stElementContainer"]:has(h1.sr-only) {position: absolute; width: 0; height: 0; overflow: hidden;}
+.st-key-panel_head {padding: 2px 2px 0 10px; gap: 4px !important; flex-wrap: nowrap; min-height: 32px;}
+.st-key-panel_head h2 {
+  font-size: 14px; font-weight: 500; padding: 0; margin: 0; color: var(--ink);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.st-key-panel_search button {min-height: 30px; width: 30px; padding: 0; color: var(--ink-2); border-radius: 6px;}
+.st-key-panel_search button:hover {background: var(--control); color: var(--ink);}
+.st-key-panel_search button::before {font-size: 20px;}
+.st-key-panel_head > [data-testid="stElementContainer"]:has(.st-key-panel_search) {flex: none;}
+/* the tree fills the rest of the panel (user's reference list, 2026-10-07): area headers in small
+   capitals with a chevron at the right end, camera rows with a camera icon and a dot at the right
+   end, both coloured by the camera's state (wall.camera_states); the open camera in a soft blue box */
+[data-testid="stLayoutWrapper"]:has(> .st-key-cam_tree) {flex: 1 1 0; min-height: 0;}
+.st-key-cam_tree {height: 100%; box-sizing: border-box; overflow-y: auto; padding: 0 2px; gap: 4px !important;}
+.st-key-cam_tree [class*="st-key-area_"] {gap: 4px !important;}
+.st-key-cam_tree :is([class*="st-key-pick_"], [class*="st-key-grp_"]) button {
+  justify-content: flex-start; padding: 0 8px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; transition: background .15s, color .15s, border-color .15s;
+}
+.st-key-cam_tree :is([class*="st-key-pick_"], [class*="st-key-grp_"]) button > div {justify-content: flex-start; min-width: 0; flex: 1;}
+.st-key-cam_tree :is([class*="st-key-pick_"], [class*="st-key-grp_"]) button p {overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+/* area header */
+.st-key-cam_tree [class*="st-key-grp_"] button {min-height: 28px; margin-top: 6px; padding: 0 4px 0 8px; color: var(--ink-3);}
+.st-key-cam_tree [class*="st-key-grp_"] button::before {content: none;}
+.st-key-cam_tree [class*="st-key-grp_"] button p {font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase;}
+.st-key-cam_tree [class*="st-key-grp_"] button::after {
+  content: var(--chev) / ""; font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1;
+  font-feature-settings: "liga"; color: var(--ink-3); margin-left: 4px; flex: none;
+}
+.st-key-cam_tree [class*="st-key-grp_"] button:hover {color: var(--ink-2);}
+/* camera row */
+.st-key-cam_tree [class*="st-key-pick_cam"] button {min-height: 40px; color: var(--ink);}
+.st-key-cam_tree [class*="st-key-pick_cam"] button p {font-size: 13.5px; font-weight: 500;}
+.st-key-cam_tree [class*="st-key-pick_cam"] button::before {font-size: 18px; margin-right: 9px; color: var(--state, var(--st-live));}
+.st-key-cam_tree [class*="st-key-pick_cam"] button::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; margin-left: 8px; background: var(--state, var(--st-live));
+}
+.st-key-cam_tree [class*="st-key-pick_cam"] button:hover {background: var(--bg-200);}
+/* the open camera (click it again for all cameras) */
+.st-key-cam_tree [class*="st-key-pick_"] button[kind="secondary"] {
+  background: var(--sky-soft); border-color: rgba(108, 202, 255, .32); color: #fff;
+}
+.st-key-cam_tree [class*="st-key-pick_"] button[kind="secondary"]:hover {background: var(--sky-soft);}
+
+/* ---------- main area ---------- */
+.st-key-screen {
+  gap: 0 !important; min-height: calc(100vh - var(--header-h)); align-items: stretch; overflow: visible !important;
+  padding: 0 0 0 var(--gap) !important; margin: 0 !important;   /* (Streamlit pads rows by 2.8 px: page 3 px too tall) */
+}
+/* --top / --bottom: what is above and below the pictures (wall.view_css fits the pictures in between) */
+.st-key-wall {
+  padding: 0 var(--gap) var(--gap); gap: var(--gap) !important; min-width: 0;
+  min-height: calc(100vh - var(--header-h)); box-sizing: border-box;
+  --top: var(--header-h); --bottom: var(--gap);
+}
+.st-key-wall:has(.st-key-playback) {--bottom: calc(var(--tbar-h) + 2 * var(--gap));}   /* + the time bar */
+[data-testid="stLayoutWrapper"]:has(> .st-key-notice:not(:has(*))) {display: none;}   /* empty: no extra gap */
+/* the camera page's buttons (date and time, bell, layout; All Cameras in focus): at the right end of
+   the tab bar, so the cameras start right under it */
+[data-testid="stLayoutWrapper"]:has(> .st-key-top_bar), .st-key-top_bar {
+  position: fixed !important; top: var(--gap); right: var(--gap); z-index: 8; width: auto !important;
+}
+.st-key-top_bar {gap: 8px !important; min-height: var(--ctl-h); flex-wrap: nowrap !important;}
+.st-key-top_bar [data-testid="stBaseButton-secondary"] {padding: 0 12px;}
+.st-key-back button p {font-size: 13px;}
+.st-key-back kbd, .st-key-back [data-testid="stShortcut"] {opacity: .55;}
+.pill {
+  display: flex; align-items: center; gap: 8px; height: var(--ctl-h); box-sizing: border-box;
+  border: 1px solid var(--line); background: var(--control); border-radius: var(--r-ctl);
+  padding: 0 12px; white-space: nowrap; font-size: 13px; color: var(--ink);
+}
+.pill .ms {font-size: 17px; color: var(--ink-3);}
+.pill .sep {display: block; width: 1px; height: 14px; font-size: 0; background: var(--line-2);}
+.pill b {font-weight: 500;}
+.pill {background: var(--panel);}
+.pill b {font-weight: 500;}
+.live-tag {display: inline-flex; align-items: center; gap: 6px; color: var(--ink); font-size: 12px; font-weight: 500; letter-spacing: .04em;}
+.live-dot {width: 7px; height: 7px; border-radius: 50%; background: var(--green);}
+/* bell: a red dot on it while alerts wait (wall.view_css shows it) */
+.st-key-bell button {color: var(--ink-2); position: relative; background: var(--panel);}
+.st-key-bell button::after {
+  content: ""; display: none; position: absolute; left: 22px; top: 7px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px var(--panel);
+}
+.st-key-bell button p {font-size: 13px; font-weight: 500;}
+.clock {white-space: nowrap;}
+
+/* camera cards: header (name, area, state) + the picture edge to edge; the whole card is clickable */
+[class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-big {position: relative; gap: 0 !important;}
+[class*="st-key-tile_"], [class*="st-key-thumb_"] {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); overflow: hidden;
+  box-shadow: none; transition: border-color .15s;
+}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-big) :is([data-testid="stFullScreenFrame"],
+    [data-testid="stFullScreenFrame"] > div, [data-testid="stImage"], [data-testid="stImageContainer"]) {width: 100% !important;}
+/* the card's height comes from the screen (wall.view_css); the picture fills its place and the
+   edges that don't fit are trimmed, centred (never stretched) */
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-big) img {
+  display: block; width: 100% !important; aspect-ratio: 16 / 9; object-fit: cover; object-position: center;
+  background: var(--bg-000); border-radius: 0;
+}
+[class*="st-key-thumb_"]:has(.tile-head.active) {border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent);}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):hover {border-color: var(--line-2);}
+/* keyboard: the invisible button over a card has focus -> outline the card */
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):has(button:focus-visible) {outline: 2px solid var(--accent); outline-offset: 2px;}
+.tile-head {
+  display: flex; align-items: center; gap: 8px; height: var(--head-h); padding: 0 12px; box-sizing: border-box;
+  font-size: 13px; color: var(--ink); white-space: nowrap; overflow: hidden;
+}
+.tile-head .ms {font-size: 19px; color: var(--ink); flex: none; font-variation-settings: "FILL" 1;}
+.tile-head.active .ms {color: var(--accent);}
+.tile-head .name {font-weight: 500; flex: none; font-size: 13.5px;}
+.tile-head .area {color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; min-width: 0;}
+.tile-head .area::before {content: "/"; margin-right: 8px; color: var(--ink-3);}
+.tile-head .end {margin-left: auto; display: flex; align-items: center; gap: 14px; flex: none;}
+.tile-head .ms.expand {font-size: 21px; color: var(--ink-2); font-variation-settings: "FILL" 0;}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):hover .ms.expand {color: var(--ink);}
+/* state: a dot and its word (LIVE on Live Feed, REPLAY on Recordings: --live-word from wall.view_css) */
+.state {display: inline-flex; align-items: center; gap: 6px; font-size: 12px; font-weight: 500; letter-spacing: .04em; color: var(--ink);}
+.state::before {content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none;}
+.state.live::before {background: var(--green);}
+.state.live::after {content: var(--live-word, "LIVE");}
+.state.alert {color: var(--yellow);}
+.state.alert::before {background: var(--red); box-shadow: 0 0 0 3px rgba(255, 212, 59, .25);}
+.state.alert::after {content: "ALERT";}
+.state.off {color: var(--ink-3);}
+.state.off::before {background: var(--ink-3);}
+.state.off::after {content: "NO VIDEO";}
+/* the reference's info strip over the big Spotlight picture (bottom left): state | camera | area */
+[data-testid="stElementContainer"]:has(> .stHtml .strip), [data-testid="stElementContainer"]:has(.strip) {
+  position: absolute; left: 14px; bottom: 14px; width: auto !important; z-index: 1;
+}
+.strip {
+  display: flex; align-items: center; height: 36px; padding: 0 4px; border-radius: 10px; white-space: nowrap;
+  background: rgba(10, 11, 13, .82); border: 1px solid var(--line); font-size: 13px; color: var(--ink);
+  backdrop-filter: blur(6px);
+}
+.strip > * {padding: 0 12px;}
+.strip > * + * {border-left: 1px solid var(--line-2);}
+[class*="st-key-open_"], [class*="st-key-switch_"] {position: absolute !important; inset: 0; width: 100% !important; height: 100% !important; z-index: 2;}
+[class*="st-key-open_"] *, [class*="st-key-switch_"] * {width: 100% !important; height: 100% !important;}
+[class*="st-key-open_"] button, [class*="st-key-switch_"] button {opacity: 0; cursor: pointer;}
+
+/* grid: columns, rows and picture heights come from wall.view_css (the cards fill the camera area) */
+.st-key-grid_view {gap: var(--gap) !important; justify-content: start; align-content: start;}
+.st-key-grid_view > [data-testid="stLayoutWrapper"] {min-width: 0; width: 100%; align-self: stretch;}
+.st-key-grid_view [class*="st-key-tile_"] {height: 100%;}
+/* empty places in the last row (wall.view_css shows one or two): a faint hatched slot, like a video wall */
+.st-key-grid_view::before, .st-key-grid_view::after {
+  content: ""; display: none; order: 99; align-self: stretch; border: 1px dashed var(--line-2); border-radius: var(--r-card);
+  background: repeating-linear-gradient(135deg, rgba(255, 255, 255, .025) 0 1px, transparent 1px 11px);
+}
+
+/* focus view: one card (header, big picture, mode bar) + the other cameras in a column on the right */
+.st-key-focus_view {justify-content: flex-start; gap: var(--gap) !important;}
+/* the big card takes the width the camera column leaves (wall.thumbs_css) and the full height */
+[data-testid="stLayoutWrapper"]:has(> .st-key-focus_main) {flex: 1 1 0; min-width: 0;}
+.st-key-big img {
+  height: calc(100vh - var(--top) - var(--bottom) - var(--below, 55px) - var(--head-h) - 2px) !important;
+}
+.st-key-focus_main {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); box-shadow: none;
+  overflow: hidden; gap: 0 !important; min-width: 0;
+}
+/* the mode bar floats over the bottom of the big picture (like the name strip on Spotlight) */
+.st-key-big_wrap {position: relative; gap: 0 !important;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-mode_row) {position: absolute; left: 14px; right: 14px; bottom: 14px; z-index: 3; width: auto !important;}
+.st-key-mode_row {flex-wrap: wrap !important; gap: 8px !important; pointer-events: none;}
+.st-key-mode_row > * {pointer-events: auto;}
+.st-key-mode_row > [data-testid="stElementContainer"]:has(> [data-testid="stSpace"]),
+.st-key-mode_row > [data-testid="stSpace"] {pointer-events: none;}
+/* glass: the mode bar, the person box and the mode's count */
+.st-key-mode_bar [role="radiogroup"], .st-key-mode_row .mode-note, .st-key-opt_tracking [data-baseweb="input"] {
+  background: var(--glass) !important; border: 1px solid var(--line-2) !important; border-radius: 10px !important;
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: none!important;
+}
+.st-key-mode_bar [role="radiogroup"] {height: 40px; padding: 3px;}
+.st-key-mode_row .mode-note {height: 40px; line-height: 38px;}
+.st-key-mode_row > [data-testid="stElementContainer"]:has(.mode-note) {flex: none;}
+/* tracking's person box sits in the mode bar's row; on a narrow screen it gets smaller, the count stays whole */
+[data-testid="stLayoutWrapper"]:has(> .st-key-opt_tracking) {flex: 0 1 150px; min-width: 96px;}
+.st-key-opt_tracking {gap: 8px !important; width: 100%;}
+.st-key-opt_tracking > [data-testid="stElementContainer"] {width: 100% !important; min-width: 0;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-opt_tracking .st-key-show_pose) {flex: 0 1 278px; min-width: 230px;}
+.st-key-opt_tracking:has(.st-key-show_pose) {flex-wrap: nowrap !important;}
+.st-key-opt_tracking:has(.st-key-show_pose) > [data-testid="stElementContainer"] {width: auto !important; flex: 1 1 130px;}
+.st-key-opt_tracking > .st-key-show_pose {flex: 0 0 118px !important;}
+.st-key-show_pose {background: var(--glass); border: 1px solid var(--line-2); border-radius: 10px; padding: 4px 8px;}
+.st-key-show_pose label {white-space: nowrap;}
+@media (max-width: 1500px) {
+  .st-key-mode_row > [data-testid="stElementContainer"]:has(.mode-note) {display: none;}
+}
+.st-key-mode_bar [role="radiogroup"] button {padding: 0 10px;}
+/* search results: one row (scrolls sideways when the results don't fit), so the card keeps its height */
+.st-key-opt_search {
+  padding: 8px 12px; gap: 8px !important; flex-wrap: nowrap !important; overflow-x: auto !important;
+  scrollbar-width: thin; scrollbar-color: var(--raised) transparent;
+}
+.st-key-opt_search > * {flex: none !important;}
+.st-key-thumbs {gap: var(--gap) !important; max-height: calc(100vh - var(--top) - var(--bottom)); overflow-y: auto;}
+.mode-note {
+  display: block; line-height: calc(var(--ctl-h) - 2px); height: var(--ctl-h); box-sizing: border-box; max-width: 360px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border: 1px solid var(--line);
+  background: var(--control); border-radius: var(--r-ctl); padding: 0 12px; font-size: 13px; color: var(--ink);
+}
+
+/* Records: the time bar stays in view at the bottom while the pictures scroll */
+[data-testid="stLayoutWrapper"]:has(> .st-key-playback) {position: sticky; bottom: var(--gap); z-index: 5; margin-top: auto; flex-shrink: 0;}
+.st-key-playback {
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-card); height: var(--tbar-h) !important; flex: none !important;
+  box-sizing: border-box; box-shadow: none; padding: 0 14px 0 8px;
+  gap: 16px !important; flex-wrap: nowrap !important;
+}
+.st-key-playback [data-testid="stSliderThumbValue"], .st-key-playback [data-testid="stSliderTickBar"] {display: none;}
+.st-key-playback .clock {font-size: 13px; font-weight: 500; color: var(--ink);}
+
+/* ---------- Search and Alerts pages: one panel, like the camera list ---------- */
+.st-key-search_page, .st-key-alerts_page, .st-key-settings_page {
+  margin: 0 var(--gap) var(--gap); min-height: calc(100vh - var(--header-h) - var(--gap)); box-sizing: border-box;
+  background: var(--panel); border: 1px solid var(--line); border-radius: var(--r-panel); box-shadow: none;
+  padding: 20px 24px 24px;
+}
+:is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) h1 {font-size: 22px; line-height: 1.3; padding: 0 0 2px;}
+:is(.st-key-search_page, .st-key-alerts_page) h2 {font-size: 16px; padding: 6px 0 2px;}
+/* Streamlit pulls the text under a heading up by 1rem; page titles get their own space */
+:is(.st-key-search_page, .st-key-alerts_page) [data-testid="stHeading"] [data-testid="stMarkdownContainer"] {margin-bottom: 0 !important;}
+:is(.st-key-search_page, .st-key-alerts_page) [data-testid="stCaptionContainer"] p {color: var(--ink-2);}
+:is(.st-key-search_page, .st-key-alerts_page) hr {border-color: var(--line); margin: 6px 0;}
+/* cards (an alert, a search result): a step lighter than the page panel */
+:is(.st-key-search_page, .st-key-alerts_page) [class*="st-key-card_"] {
+  background: var(--control); border: 1px solid var(--line); border-radius: var(--r-card); padding: 14px; gap: 8px;
+}
+:is(.st-key-search_page, .st-key-alerts_page) [class*="st-key-card_"] [data-testid="stBaseButton-secondary"] {background: var(--raised);}
+[class*="st-key-card_res"] [data-testid="stElementContainer"]:has([data-testid="stImage"]) {align-self: center;}
+/* many cards = many primary buttons: a soft blue, full blue only on hover */
+[class*="st-key-card_"] [data-testid="stBaseButton-primary"] {background: var(--accent-soft); border-color: var(--line-2); color: var(--ink);}
+[class*="st-key-card_"] [data-testid="stBaseButton-primary"]:hover {background: var(--accent); color: var(--on-accent);}
+[data-testid="stFileUploaderDropzone"] {background: var(--control); border: 1px dashed var(--line-2); border-radius: var(--r-card);}
+[data-testid="stExpander"] details {background: var(--control); border-color: var(--line); border-radius: var(--r-card);}
+[data-testid="stAlertContainer"] {border: 1px solid var(--line); border-radius: var(--r-card);}
+
+/* ---------- switching: a view stays invisible until its last part has arrived (wall.ready), then
+   fades in, so a half-built screen is never seen ---------- */
+@keyframes view-in {from {opacity: 0; transform: scale(.99);} to {opacity: 1; transform: none;}}
+.st-key-grid_view, .st-key-focus_view {animation: view-in .22s ease-out;}
+:is(.st-key-grid_view, .st-key-focus_view):not(:has(.view-ready)) {visibility: hidden; animation: none;}
+[data-testid="stElementContainer"]:has(.view-ready) {position: absolute; width: 0; height: 0; overflow: hidden;}
+.st-key-search_page, .st-key-alerts_page {animation: view-in .2s ease-out backwards;}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {animation: none !important; transition: none !important;}
+}
+
+/* ---------- finish: light from above, glass edges, a little glow (user, 2026-10-08). Kept subtle on
+   purpose: "if too much it will look too much". Layout and sizes are unchanged. ---------- */
+.stApp {background: var(--bg);}
+.st-key-header {background: transparent;}
+/* surfaces: panel colour lit from the top, glass top edge, soft shadow */
+.st-key-cam_panel, [class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-focus_main, .st-key-playback,
+.st-key-search_page, .st-key-alerts_page, .st-key-settings_page, .pill, .st-key-bell button,
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] {
+  background: var(--sheen), var(--panel);
+  box-shadow: none;
+}
+.st-key-playback {box-shadow: none;}
+[data-testid="stBaseButton-secondary"] {background: var(--sheen), var(--control); box-shadow: none;}
+[data-testid="stBaseButton-secondary"]:hover:not(:disabled) {background: var(--sheen), var(--raised);}
+/* camera card header: a touch lighter than the picture area, with a hairline under it */
+.tile-head {background: var(--panel); border-bottom: 1px solid var(--line);}
+.tile-head .name {font-weight: 500; font-size: 14px;}
+.tile-head .area {font-weight: 400;}
+.state {font-weight: 500;}
+/* live dots: a faint green glow; alert dots keep their red ring */
+.state.live::before, .live-dot, .st-key-cam_tree [class*="st-key-pick_cam"] button::after {box-shadow: none;}
+/* tabs: lighter text; the open one blue on a lit blue fill with a soft glow */
+.st-key-header [data-testid="stPageLink"] a :is(span, p) {font-weight: 400;}
+.st-key-header [data-testid="stPageLink"] a {color: var(--ink);}
+.st-key-header [data-testid="stPageLink"] a {border: 1px solid transparent;}
+/* chosen layout and mode: the same lit blue as the open tab */
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button[aria-checked="true"] {
+  background: var(--chosen-fill); color: var(--chosen-ink); box-shadow: none;
+}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button[aria-checked="true"]::before {color: var(--chosen-ink); text-shadow: none;}
+:is(.st-key-layout_bar, .st-key-mode_bar) [role="radiogroup"] button[aria-checked="true"] p {color: var(--chosen-ink);}
+.st-key-mode_bar [role="radiogroup"] button p {font-weight: 400; font-size: 13.5px;}
+/* the open camera in the list: the same lit blue box */
+.st-key-cam_tree [class*="st-key-pick_"] button[kind="secondary"] {
+  background: var(--chosen-fill); border-color: var(--chosen-edge);
+  box-shadow: none;
+}
+/* the camera in focus (right column): blue outline with a soft glow */
+[class*="st-key-thumb_"]:has(.tile-head.active) {box-shadow: 0 0 0 1px var(--accent);}
+/* primary and play buttons: lit blue */
+[data-testid="stBaseButton-primary"] {
+  background: var(--sky); box-shadow: none;
+}
+
+/* ---------- thin line icons, like the reference (2026-10-08). The icon font has one weight only (too
+   heavy next to the reference), so these few are drawn as small SVG shapes right here (no download,
+   no JavaScript). They take the text colour (mask), so the blue glow of the chosen tab still works. ---------- */
+:root {
+  --i-video: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='6' width='14' height='12' rx='2.5'/%3E%3Cpath d='M16 10.5l5.2-3a.5.5 0 0 1 .8.4v8.2a.5.5 0 0 1-.8.4L16 13.5'/%3E%3C/g%3E%3C/svg%3E");
+  --i-video-fill: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Crect x='2' y='6' width='14' height='12' rx='2.5'/%3E%3Cpath d='M17 10.2l4.4-2.7a.4.4 0 0 1 .6.35v8.3a.4.4 0 0 1-.6.35L17 13.8z'/%3E%3C/svg%3E");
+  --i-play: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2.5'/%3E%3Cpath d='M10 8.5l5 3.5-5 3.5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='M20.5 20.5l-4.5-4.5'/%3E%3C/g%3E%3C/svg%3E");
+  --i-settings: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='3'/%3E%3Cpath d='M12 2.8l1.6 2.3 2.7-.7.6 2.7 2.7.6-.7 2.7 2.3 1.6-2.3 1.6.7 2.7-2.7.6-.6 2.7-2.7-.7L12 21.2l-1.6-2.3-2.7.7-.6-2.7-2.7-.6.7-2.7L2.8 12l2.3-1.6-.7-2.7 2.7-.6.6-2.7 2.7.7z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-bell: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M10.3 21a2 2 0 0 0 3.4 0'/%3E%3Cpath d='M3.3 15.3A1 1 0 0 0 4 17h16a1 1 0 0 0 .7-1.7C19.4 14 18 12.5 18 8A6 6 0 0 0 6 8c0 4.5-1.4 6-2.7 7.3'/%3E%3C/g%3E%3C/svg%3E");
+  --i-calendar: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4.5' width='18' height='17' rx='2.5'/%3E%3Cpath d='M8 2.5v4M16 2.5v4M3 10h18'/%3E%3C/g%3E%3C/svg%3E");
+  --i-spotlight: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2.5'/%3E%3Cpath d='M14 3v18M14 12h7'/%3E%3C/g%3E%3C/svg%3E");
+  --i-columns: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='3' width='18' height='18' rx='2.5'/%3E%3Cpath d='M9 3v18M15 3v18'/%3E%3C/g%3E%3C/svg%3E");
+  --i-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M11 18l-6-6 6-6'/%3E%3C/g%3E%3C/svg%3E");
+  --i-expand: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 3H5a2 2 0 0 0-2 2v3M21 8V5a2 2 0 0 0-2-2h-3M3 16v3a2 2 0 0 0 2 2h3M16 21h3a2 2 0 0 0 2-2v-3'/%3E%3C/g%3E%3C/svg%3E");
+}
+.st-key-nav_live {--svg: var(--i-video);}
+.st-key-nav_records {--svg: var(--i-play);}
+.st-key-nav_search {--svg: var(--i-search);}
+.st-key-nav_settings {--svg: var(--i-settings);}
+.st-key-bell {--svg: var(--i-bell);}
+.st-key-back {--svg: var(--i-back);}
+.st-key-layout_bar button:nth-of-type(1) {--svg: var(--i-spotlight);}
+.st-key-layout_bar button:nth-of-type(2) {--svg: var(--i-columns);}
+:is(.st-key-nav_live a, .st-key-nav_records a, .st-key-nav_search a, .st-key-nav_settings a,
+    .st-key-bell button, .st-key-back button, .st-key-layout_bar button)::before {
+  content: "" / ""; width: 19px; height: 19px; flex: none; background-color: currentColor;
+  -webkit-mask: var(--svg) center / contain no-repeat; mask: var(--svg) center / contain no-repeat;
+}
+.st-key-layout_bar button::before {width: 20px; height: 20px;}
+.st-key-bell button::before {width: 18px; height: 18px;}
+/* the same shapes for icons written in the page (font-size 0 hides the icon font's word) */
+.brand .ms, .tile-head .ms, .pill .ms {
+  font-size: 0 !important; display: inline-block; flex: none; background-color: currentColor;
+  -webkit-mask: var(--svg) center / contain no-repeat; mask: var(--svg) center / contain no-repeat;
+}
+.brand .ms {--svg: var(--i-video-fill); width: 28px; height: 28px; color: var(--ink);}
+.tile-head .ms {--svg: var(--i-video-fill); width: 20px; height: 20px;}
+.tile-head .ms.expand {--svg: var(--i-expand); width: 18px; height: 18px;}
+.pill .ms {--svg: var(--i-calendar); width: 17px; height: 17px;}
+
+/* ---------- Records time bar, after the user's reference (2026-10-08): plain line-icon transport
+   buttons, then a timeline: time ruler, one thin line per camera where it has video, and the slider
+   on top of it drawn as a red playhead ---------- */
+:root {
+  --i-start: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 5v14'/%3E%3Cpath d='M18 6.2v11.6a.6.6 0 0 1-.9.5L9.5 12.5a.6.6 0 0 1 0-1l7.6-5.8a.6.6 0 0 1 .9.5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-rewind: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 7v10l-7-5z'/%3E%3Cpath d='M20 7v10l-7-5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-forward: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 7v10l7-5z'/%3E%3Cpath d='M13 7v10l7-5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-end: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M18 5v14'/%3E%3Cpath d='M6 6.2v11.6a.6.6 0 0 0 .9.5l7.6-5.8a.6.6 0 0 0 0-1L6.9 5.7a.6.6 0 0 0-.9.5z'/%3E%3C/g%3E%3C/svg%3E");
+  --i-pause: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 5.5v13M15 5.5v13' stroke-width='2.2'/%3E%3C/g%3E%3C/svg%3E");
+  --i-play-solid: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cg fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M8 5.8v12.4a.7.7 0 0 0 1.1.6l9.6-6.2a.7.7 0 0 0 0-1.2L9.1 5.2a.7.7 0 0 0-1.1.6z' fill='black'/%3E%3C/g%3E%3C/svg%3E");
+}
+.st-key-to_start {--svg: var(--i-start);}
+.st-key-back10 {--svg: var(--i-rewind);}
+.st-key-fwd10 {--svg: var(--i-forward);}
+.st-key-to_end {--svg: var(--i-end);}
+.st-key-transport {gap: 2px !important; flex-wrap: nowrap !important; width: auto !important;}
+.st-key-transport button {
+  width: 34px; min-height: 34px !important; padding: 0; border: 0 !important; background: transparent !important;
+  box-shadow: none!important; color: var(--ink-2); border-radius: var(--r-ctl);
+}
+.st-key-transport button:hover:not(:disabled) {background: var(--control) !important; color: var(--ink);}
+.st-key-transport button::before {
+  content: "" / ""; width: 19px; height: 19px; flex: none; background-color: currentColor; text-shadow: none;
+  -webkit-mask: var(--svg) center / contain no-repeat; mask: var(--svg) center / contain no-repeat;
+}
+.st-key-play button {width: 40px; color: var(--ink);}
+.st-key-play button::before {width: 22px; height: 22px;}
+/* two rows (reference): controls on top, the main camera's timeline under them */
+.st-key-playback {gap: 4px !important; padding: 6px 14px 8px !important; justify-content: center;}
+.st-key-pb_row {flex-wrap: nowrap !important; gap: 12px !important; height: 34px;}
+/* left and right groups share the rest equally, so the transport sits in the middle */
+[data-testid="stLayoutWrapper"]:has(> .st-key-pb_left), [data-testid="stLayoutWrapper"]:has(> .st-key-pb_right) {flex: 1 1 0; min-width: 0;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-transport) {flex: none; width: auto !important;}
+.st-key-pb_left, .st-key-pb_right {flex-wrap: nowrap !important; gap: 12px !important; min-width: 0;}
+.st-key-pb_right {justify-content: flex-end;}
+.pb-cam {display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); white-space: nowrap; overflow: hidden;}
+.pb-cam b {font-weight: 500; color: var(--ink);}
+.pb-cam .ms {font-size: 0 !important; width: 17px; height: 17px; flex: none; background-color: var(--ink-2);
+  -webkit-mask: var(--i-video) center / contain no-repeat; mask: var(--i-video) center / contain no-repeat;}
+.st-key-pb_right [data-testid="stSelectbox"] [data-baseweb], .st-key-pb_right [data-testid="stSelectbox"] > div > div {min-height: 32px;}
+/* timeline: ruler labels, tick marks, the camera's bar; the slider lies on top as the red playhead */
+.st-key-timeline {position: relative; gap: 0 !important; height: 38px; justify-content: flex-start;}
+.ruler {position: relative; height: 12px; font-size: 10.5px; line-height: 12px; color: var(--ink-3);
+  font-variant-numeric: tabular-nums;}
+.tick {position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap;}
+.marks {position: relative; height: 6px; margin-top: 2px; border-bottom: 1px solid var(--line);}
+.marks i {position: absolute; bottom: 0; width: 1px; height: 3px; background: var(--ink-3); opacity: .5;}
+.marks i.major {height: 6px; opacity: .9;}
+.cover {position: relative; height: 15px; margin-top: 3px; border-radius: 4px; background: rgba(255, 255, 255, .035);
+  box-shadow: none; overflow: hidden;}
+.cover span {
+  position: absolute; top: 0; bottom: 0; border-radius: 4px;
+  background: var(--sky);
+  box-shadow: none;
+}
+/* the slider's track is inset by half its handle (5.5 px): the ruler, marks and bar are inset the same */
+.st-key-timeline .ruler, .st-key-timeline .marks, .st-key-timeline .cover {margin-left: 5.5px; margin-right: 5.5px;}
+.st-key-timeline [data-testid="stElementContainer"]:has([data-testid="stSlider"]) {
+  position: absolute; left: 0; right: 0; top: 0; bottom: 0; z-index: 2;
+}
+.st-key-timeline [data-testid="stElementContainer"]:has([data-testid="stSlider"]) > div,
+.st-key-playback .st-key-timeline [data-testid="stSlider"] {height: 100% !important; min-height: 0 !important; padding: 0;}
+.st-key-timeline [data-testid="stSlider"] [role="group"], .st-key-timeline [data-testid="stSlider"] [role="group"] > div {
+  height: 100% !important; min-height: 0 !important; padding-top: 0 !important; padding-bottom: 0 !important; box-sizing: border-box;
+}
+.st-key-timeline [data-testid="stSlider"] [role="group"] > div > div:first-child {
+  height: 100% !important; background: transparent !important; cursor: pointer;   /* click anywhere = jump there */
+}
+.st-key-timeline [data-testid="stSlider"] [role="group"] > div > div:has(input) {
+  top: 0 !important; height: 100% !important; transform: translateX(-50%) !important; background: transparent !important;
+  box-shadow: none!important; border-radius: 0 !important; cursor: grab;
+}
+/* the playhead: a thin white (ink) line from the ruler down through the bar (like the reference), drawn
+   by wall.timeline_html at the current time; the slider's own handle is invisible (input only) */
+.st-key-timeline [data-testid="stElementContainer"]:has(.playhead) {position: static;}
+.st-key-timeline .stHtml, .st-key-timeline [data-testid="stHtml"] {position: static;}
+.playhead {
+  position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -1px; border-radius: 1px; z-index: 3;
+  pointer-events: none; background: var(--ink); box-shadow: none;
+}
+.st-key-timeline [data-testid="stSlider"] [role="group"] > div > div:has(input) {opacity: 0;}
+.st-key-timeline [data-testid="stSlider"] [role="group"]:has(input:focus-visible) {outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 4px;}
+
+/* ---------- Settings page (settings.py): sections as cards, lists as rows of controls ---------- */
+.st-key-settings_page h2 {font-size: 15px; font-weight: 500; padding: 0 0 2px;}
+.st-key-settings_page [data-testid="stHeading"] [data-testid="stMarkdownContainer"] {margin-bottom: 0 !important;}
+.st-key-settings_page [data-testid="stCaptionContainer"] p {color: var(--ink-2);}
+.st-key-set_head {flex-wrap: nowrap !important; justify-content: space-between;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-set_title) {flex: 1 1 0; min-width: 0;}
+.st-key-set_head > [data-testid="stElementContainer"]:has(:is(.st-key-recheck, .st-key-set_alerts)), .st-key-set_head > :is(.st-key-recheck, .st-key-set_alerts) {flex: none; width: auto !important;}
+/* alerts waiting for the limits: a red button beside Re-check */
+.st-key-set_alerts button, .st-key-set_alerts button:hover:not(:disabled) {
+  background: rgba(255, 212, 59, .16); border: 1px solid rgba(255, 212, 59, .45); color: var(--yellow); box-shadow: none; filter: none;
+}
+.st-key-set_alerts button:hover:not(:disabled) {background: rgba(255, 212, 59, .26);}
+.st-key-settings_page [class*="st-key-sec_"] {
+  background: var(--sheen), var(--control); border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: none; padding: 14px 16px 16px; gap: 8px !important;
+  transition: border-color .18s;
+}
+.st-key-settings_page [class*="st-key-sec_"]:hover {border-color: var(--line-2);}
+.st-key-settings_page [class*="st-key-sec_"] :is([data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stTextInputRootElement"],
+    [data-testid="stNumberInputContainer"]) {background: var(--panel) !important;}
+.st-key-settings_page [class*="st-key-sec_"] [data-testid="stBaseButton-secondary"] {background: var(--sheen), var(--raised);}
+/* a row of a list: lights up under the mouse, so the eye stays on one camera / group */
+.st-key-settings_page [class*="st-key-row_"] {
+  padding: 4px 8px; margin: 0 -8px; border-radius: 10px; gap: 6px !important;
+  transition: background .15s;
+}
+.st-key-settings_page [class*="st-key-row_"]:hover {background: var(--bg-200);}
+.st-key-settings_page form[data-testid="stForm"], .st-key-settings_page [data-testid="stForm"] {padding: 6px 0 0; border: 0; border-top: 1px solid var(--line); border-radius: 0; margin-top: 6px;}
+.col-title {display: block; font-size: 11.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--ink-3);}
+.cam-id {display: inline-flex; align-items: center; gap: 8px; font-size: 13.5px; font-weight: 500; color: var(--ink); white-space: nowrap;}
+.cam-id::before {
+  content: ""; width: 18px; height: 18px; flex: none; background-color: var(--ink-2);
+  -webkit-mask: var(--i-video-fill) center / contain no-repeat; mask: var(--i-video-fill) center / contain no-repeat;
+}
+.row-note {display: block; font-size: 13px; color: var(--ink-2); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;}
+.status {display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; font-weight: 500; white-space: nowrap; color: var(--ink-2);}
+.status::before {content: ""; width: 7px; height: 7px; border-radius: 50%; flex: none; background: var(--ink-3);}
+.status.ok::before {background: var(--green); box-shadow: none;}
+.status.todo::before {background: var(--st-check);}
+.tag-main {
+  display: flex; align-items: center; justify-content: center; height: var(--ctl-h); box-sizing: border-box; border-radius: var(--r-ctl);
+  font-size: 13px; font-weight: 500; white-space: nowrap; background: var(--chosen-fill); color: var(--chosen-ink);
+  border: 1px solid var(--chosen-edge); box-shadow: none;
+}
+.st-key-settings_page [data-testid="stPopover"] button {width: 100%;}
+.st-key-settings_page [data-testid="stPopover"] button:hover:not(:disabled) {border-color: rgba(255, 212, 59, .45); color: var(--yellow);}
+.st-key-settings_page {animation: view-in .2s ease-out backwards;}
+
+/* ---------- people against a limit (set on the Settings page): "12 / 20" in a camera card's header
+   and beside a group's name in the camera list; red when over the limit ---------- */
+.count {
+  font-size: 12px; font-weight: 500; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap;
+  padding: 2px 8px; border-radius: 999px; background: rgba(255, 255, 255, .05); border: 1px solid var(--line);
+}
+.count.over {color: var(--yellow); background: rgba(255, 212, 59, .14); border-color: rgba(255, 212, 59, .4);}
+.st-key-cam_tree [class*="st-key-grp_"] button p::after {
+  content: var(--count, ""); margin-left: 8px; font-weight: 500; letter-spacing: 0; font-variant-numeric: tabular-nums;
+  color: var(--count-ink, var(--ink-2));
+}
+
+/* ---------- hover: things answer the mouse (user, 2026-11-12: "when the cursor is on something it
+   gets a little bit bigger"). Small on purpose, and nothing changes the layout: a card's picture
+   grows inside its frame, buttons and cards lift by a pixel or two, icons grow a little. ---------- */
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]) {transition: border-color .18s, box-shadow .18s;}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]) img {transition: transform .35s cubic-bezier(.2, .7, .2, 1);}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):hover {
+  border-color: rgba(108, 202, 255, .38); box-shadow: 0 0 0 1px rgba(108, 202, 255, .10);
+}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):hover img {transform: scale(1.03);}
+.tile-head .ms.expand {transition: transform .18s, color .18s;}
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"]):hover .ms.expand {transform: scale(1.18); color: var(--chosen-ink);}
+/* buttons: up one pixel with a little more shadow (pressing still goes down one) */
+:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"]) {
+  transition: transform .15s, box-shadow .15s, background .15s, border-color .15s, color .15s, filter .15s;
+}
+:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"]):hover:not(:disabled) {transform: translateY(-1px);}
+[data-testid="stBaseButton-secondary"]:hover:not(:disabled) {box-shadow: none;}
+[data-testid="stBaseButton-primary"]:hover:not(:disabled) {filter: brightness(1.08); box-shadow: none;}
+:is([data-testid="stBaseButton-secondary"], [data-testid="stBaseButton-primary"]):active:not(:disabled) {transform: translateY(1px);}
+/* (the invisible buttons over the camera cards, the list rows and the segmented bars stay where they are) */
+:is([class*="st-key-open_"], [class*="st-key-switch_"], .st-key-cam_tree, .st-key-layout_bar, .st-key-mode_bar) button:hover:not(:disabled) {transform: none; box-shadow: none;}
+.st-key-transport button:hover:not(:disabled) {transform: scale(1.12);}
+/* tabs and segmented bars: the icon grows a little */
+.st-key-header [data-testid="stPageLink"] a::before, :is(.st-key-layout_bar, .st-key-mode_bar) button::before, .st-key-bell button::before {transition: transform .18s;}
+.st-key-header [data-testid="stPageLink"] a:hover::before, :is(.st-key-layout_bar, .st-key-mode_bar) button:hover::before,
+.st-key-bell button:hover::before {transform: scale(1.14);}
+/* camera list: the row moves a touch to the right, its icon grows */
+.st-key-cam_tree [class*="st-key-pick_cam"] button {transition: background .15s, color .15s, border-color .15s, padding .15s;}
+.st-key-cam_tree [class*="st-key-pick_cam"] button::before {transition: transform .18s;}
+.st-key-cam_tree [class*="st-key-pick_cam"] button:hover {padding-left: 11px;}
+.st-key-cam_tree [class*="st-key-pick_cam"] button:hover::before {transform: scale(1.15);}
+/* cards on the Search and Alerts pages: lift */
+:is(.st-key-search_page, .st-key-alerts_page) [class*="st-key-card_"] {transition: transform .18s, border-color .18s, box-shadow .18s;}
+:is(.st-key-search_page, .st-key-alerts_page) [class*="st-key-card_"]:hover {
+  transform: translateY(-2px); border-color: var(--line-2); box-shadow: none;
+}
+/* inputs: a brighter edge under the mouse */
+:is([data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stTextInputRootElement"], [data-baseweb="textarea"]) {transition: border-color .15s;}
+:is([data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stTextInputRootElement"], [data-baseweb="textarea"]):hover {border-color: var(--line-2) !important;}
+.pill {transition: border-color .15s;}
+.pill:hover {border-color: var(--line-2);}
+[data-testid="stTabs"] [role="tab"] {transition: color .15s;}
+@media (prefers-reduced-motion: reduce) {
+  *, ::before, ::after {animation: none !important; transition: none !important; transform: none !important;}
+}
+
+/* ---------- 2026-11-14 (user: "better layout, easier to move in the UI"). The camera pages are kept;
+   the in-page tabs, the Alerts page and the way to the alerts were rebuilt. ---------- */
+/* in-page tabs (Search, Settings): one segmented track like the mode bar, bigger targets, lit choice */
+[data-testid="stTabs"] [role="tablist"] {
+  display: inline-flex; width: fit-content; max-width: 100%; gap: 2px; padding: 3px; border: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  border-radius: var(--r-ctl); background: var(--sheen), var(--panel); box-shadow: none; margin-bottom: 6px;
+}
+[data-testid="stTabs"] [data-testid="stTab"] {
+  height: calc(var(--ctl-h) - 8px); padding: 0 14px; border-radius: 6px; color: var(--ink-2); cursor: pointer;
+  transition: background .15s, color .15s;
+}
+[data-testid="stTabs"] [data-testid="stTab"] p {font-size: 13.5px; font-weight: 400; color: inherit;}
+[data-testid="stTabs"] [data-testid="stTab"]:hover {background: var(--raised); color: var(--ink);}
+[data-testid="stTabs"] [data-testid="stTab"][data-selected="true"] {
+  background: var(--chosen-fill); color: var(--chosen-ink); box-shadow: none;
+}
+[data-testid="stTabs"] [data-testid="stTab"] > div[data-rac]:empty {display: none;}       /* (Streamlit's underline) */
+[data-testid="stTabs"] [data-testid="stTab"]:focus-visible {outline: 2px solid var(--accent); outline-offset: 1px;}
+
+/* the bell on Search, Settings and Alerts: same place and look as the camera pages' bell */
+.st-key-nav_alerts {--svg: var(--i-bell);}
+.st-key-header .st-key-nav_alerts a {
+  position: relative; padding: 0 12px; border: 1px solid var(--line); background: var(--sheen), var(--panel);
+  box-shadow: none; color: var(--ink-2);
+}
+.st-key-header .st-key-nav_alerts a::before {
+  content: "" / ""; width: 18px; height: 18px; flex: none; background-color: currentColor;
+  -webkit-mask: var(--svg) center / contain no-repeat; mask: var(--svg) center / contain no-repeat;
+}
+.st-key-header .st-key-nav_alerts a::after {
+  content: ""; display: none; position: absolute; left: 22px; top: 7px; width: 7px; height: 7px; border-radius: 50%;
+  background: var(--red); box-shadow: 0 0 0 2px var(--panel);
+}
+.st-key-header .st-key-nav_alerts a :is(span, p) {font-size: 13px; font-weight: 500; font-variant-numeric: tabular-nums;}
+.st-key-header > [data-testid="stElementContainer"]:has(> [data-testid="stSpace"]), .st-key-header > [data-testid="stSpace"] {flex: 1 1 0;}
+
+/* Alerts page: number tiles, one filter row, cards with a severity edge, the video stays in view */
+.tiles {display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--gap);}
+.tile {
+  display: flex; flex-direction: column; gap: 2px; padding: 12px 16px; border-radius: var(--r-card);
+  background: var(--sheen), var(--control); border: 1px solid var(--line); box-shadow: none;
+  transition: transform .18s, border-color .18s;
+}
+.tile:hover {transform: translateY(-2px); border-color: var(--line-2);}
+.tile b {font-size: 24px; line-height: 1.15; font-weight: 500; color: var(--ink); font-variant-numeric: tabular-nums;}
+.tile span {font-size: 12.5px; color: var(--ink-2);}
+.tile.wait b {color: var(--st-check);}
+.tile.ok b {color: var(--sky);}
+.tile.no b {color: var(--yellow);}
+.st-key-alert_filters {padding: 6px 0 2px;}
+.st-key-alerts_page [class*="st-key-card_alert_"] {border-left-width: 3px; gap: 6px;}
+.st-key-alerts_page [class*="st-key-card_alert_"]:has(.sev-high) {border-left-color: var(--red);}
+.st-key-alerts_page [class*="st-key-card_alert_"]:has(.sev-medium) {border-left-color: var(--st-check);}
+.st-key-alerts_page [class*="st-key-card_alert_"]:has(.sev-low) {border-left-color: var(--ink-3);}
+.st-key-alerts_page [class*="st-key-card_alert_"]:has(.al-top.shown) {
+  border-top-color: var(--chosen-edge); border-right-color: var(--chosen-edge); border-bottom-color: var(--chosen-edge);
+  background: var(--sky-soft); box-shadow: none;
+}
+.al-top {display: flex; align-items: center; gap: 8px; font-size: 14px; color: var(--ink); white-space: nowrap; min-width: 0;}
+.al-top b {font-weight: 500; overflow: hidden; text-overflow: ellipsis;}
+.al-top .sev {font-size: 10.5px; font-weight: 700; letter-spacing: .06em; padding: 2px 7px; border-radius: 5px; flex: none;
+  background: rgba(255, 255, 255, .06); color: var(--ink-2);}
+.al-top.sev-high .sev {background: rgba(255, 212, 59, .16); color: var(--yellow);}
+.al-top.sev-medium .sev {background: rgba(255, 212, 59, .15); color: var(--st-check);}
+.al-top .al-cam {color: var(--ink-2); font-size: 13px; flex: none;}
+.al-top .dec {margin-left: auto; flex: none; font-size: 12px; font-weight: 500; padding: 2px 9px; border-radius: 999px;
+  border: 1px solid var(--line-2); color: var(--ink-2);}
+.al-top .dec.wait {color: var(--st-check); border-color: rgba(255, 212, 59, .35);}
+.al-top .dec.ok {color: var(--sky); border-color: rgba(108, 202, 255, .35); background: rgba(108, 202, 255, .08);}
+.al-top .dec.no {color: var(--yellow); border-color: rgba(255, 212, 59, .35); background: rgba(255, 212, 59, .08);}
+/* the video of the chosen alert stays in view while the list scrolls */
+.st-key-alerts_page [data-testid="stHorizontalBlock"]:has(.st-key-alert_video) {overflow: visible !important; align-items: flex-start;}
+.st-key-alerts_page [data-testid="stColumn"]:has(.st-key-alert_video) {position: sticky; top: calc(var(--header-h) + var(--gap)); align-self: flex-start;}
+.st-key-alert_video {
+  background: var(--sheen), var(--control); border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: none; padding: 14px 16px 16px; gap: 8px !important;
+}
+.st-key-alert_video h2 {padding-top: 0;}
+.st-key-alert_video img {border-radius: 8px;}
+.st-key-alerts_page {overflow: visible !important;}
+
+/* Search: the query in a card, like a Settings section */
+.st-key-search_page .st-key-sec_query {
+  background: var(--sheen), var(--control); border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: none; padding: 14px 16px 16px;
+}
+.st-key-search_page .st-key-sec_query :is([data-baseweb="textarea"], [data-testid="stFileUploaderDropzone"]) {background: var(--panel) !important;}
+
+/* first start: "Preparing the cameras…" in the middle of the screen, not in its corner */
+.st-key-body > [data-testid="stElementContainer"]:has([data-testid="stSpinner"]) {
+  display: flex; justify-content: center; padding-top: 32vh; width: 100% !important;
+}
+.st-key-body > [data-testid="stElementContainer"]:has([data-testid="stSpinner"]) [data-testid="stSpinner"] {
+  width: auto; padding: 12px 18px; border-radius: var(--r-card); border: 1px solid var(--line);
+  background: var(--sheen), var(--panel); box-shadow: none;
+}
+/* pages that scroll (Alerts, Search, Settings): the tab bar is frosted, so content passing under it
+   does not show through; the alert's video is never taller than the screen */
+[data-testid="stLayoutWrapper"]:has(> .st-key-header) {
+  background: rgba(10, 11, 13, .86); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
+}
+.st-key-alert_video img {max-height: calc(100vh - var(--header-h) - 190px); object-fit: contain; background: var(--bg-000);}
+
+/* ---------- 2026-11-14: pictures are never cropped (user: "it looks cropped ... make it the size
+   cameras really have"). Every card is exactly 16:9; wall.grid_css / thumbs_css give the widths.
+   A camera that is not 16:9 is shown whole inside its 16:9 frame (dark bars), never trimmed. ---------- */
+:is([class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-big) img, .st-key-grid_view img, .st-key-thumbs img, .st-key-big img {
+  width: 100% !important; height: auto !important; aspect-ratio: 16 / 9; object-fit: contain;
+}
+.st-key-grid_view {justify-content: start; align-content: start; align-items: start;}
+.st-key-grid_view::before, .st-key-grid_view::after {display: none !important;}
+.st-key-grid_view [class*="st-key-tile_"] {height: auto;}
+.st-key-focus_view {align-items: flex-start;}
+.st-key-thumbs {padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--raised) transparent;}
+/* camera list: a group's name opens that group on the wall (lit while open); the arrow folds it */
+.st-key-cam_tree [class*="st-key-ghead_"] {flex-wrap: nowrap !important; gap: 0 !important; margin-top: 6px;}
+.st-key-cam_tree [class*="st-key-ghead_"] > :first-child {flex: 1 1 0; min-width: 0;}
+.st-key-cam_tree [class*="st-key-ghead_"] > :last-child {flex: none; width: auto !important;}
+.st-key-cam_tree [class*="st-key-grp_"] button {margin-top: 0;}
+.st-key-cam_tree [class*="st-key-grp_"] button::after {content: none;}
+.st-key-cam_tree [class*="st-key-grp_"] button:hover {background: var(--bg-200);}
+.st-key-cam_tree [class*="st-key-grp_"] button[kind="secondary"] {
+  background: var(--chosen-fill); border-color: var(--chosen-edge); color: var(--chosen-ink);
+  box-shadow: none;
+}
+[class*="st-key-fold_"] {--chev: "expand_more";}
+.st-key-cam_tree [class*="st-key-fold_"] button {
+  min-height: 28px; width: 28px; padding: 0; border: 0; background: transparent; color: var(--ink-3); border-radius: 8px;
+}
+.st-key-cam_tree [class*="st-key-fold_"] button:hover {background: var(--bg-200); color: var(--ink);}
+.st-key-cam_tree [class*="st-key-fold_"] button::before {
+  content: var(--chev) / ""; font-family: "Material Symbols Rounded"; font-size: 18px; line-height: 1; font-feature-settings: "liga";
+}
+[class*="st-key-fold_"] button [data-testid="stMarkdownContainer"], :is(.st-key-page_prev, .st-key-page_next) button [data-testid="stMarkdownContainer"] {
+  position: absolute !important; width: 1px !important; height: 1px !important; padding: 0 !important; margin: -1px !important;
+  overflow: hidden !important; clip: rect(0, 0, 0, 0) !important; white-space: nowrap !important; border: 0 !important;
+}
+/* page arrows of the wall, beside the layout buttons: "< 1 / 3 >" */
+.st-key-pager {
+  flex-wrap: nowrap !important; gap: 0 !important; width: auto !important; height: var(--ctl-h); box-sizing: border-box;
+  border: 1px solid var(--line); border-radius: var(--r-ctl); background: var(--sheen), var(--panel); box-shadow: none;
+  padding: 0 3px;
+}
+.st-key-pager > * {flex: none !important; width: auto !important;}
+.st-key-top_bar .st-key-pager button {
+  width: 28px; min-height: 28px !important; padding: 0; border: 0 !important; background: transparent !important;
+  box-shadow: none!important; color: var(--ink-2); border-radius: 6px;
+}
+.st-key-top_bar .st-key-pager button:hover:not(:disabled) {background: var(--raised) !important; color: var(--ink); transform: none;}
+.st-key-pager button:disabled {opacity: .35;}
+.st-key-pager button::before {
+  content: "" / ""; width: 16px; height: 16px; flex: none; background-color: currentColor;
+  -webkit-mask: var(--i-back) center / contain no-repeat; mask: var(--i-back) center / contain no-repeat;
+}
+.st-key-page_next button::before {transform: scaleX(-1);}
+.page-no {display: block; padding: 0 8px; font-size: 13px; font-weight: 500; color: var(--ink); white-space: nowrap; font-variant-numeric: tabular-nums;}
+/* small cards (the side column, many cameras): the name, the count and the state dot stay; the
+   group's name and the state's word give way */
+[class*="st-key-tile_"], [class*="st-key-thumb_"] {container-type: inline-size;}
+@container (max-width: 290px) {
+  .tile-head {padding: 0 10px; gap: 6px;}
+  .tile-head .area {display: none;}
+  .tile-head .end {gap: 8px;}
+  .tile-head .state::after {content: none !important;}
+}
+.pill-date {display: contents;}
+@container (max-width: 215px) {
+  .tile-head .ms.expand, .tile-head > .ms {display: none;}
+}
+
+/* ---------- 2026-11-15: Recordings is a player for one camera (user: "only the camera you selected
+   ... the bar with no gap and aligned"). The card and its time bar are one piece: same width
+   (wall.thumbs_css), the bar joined to the card's bottom edge. The left column chooses what to
+   watch in three steps: group, camera, day. ---------- */
+.st-key-wall:has(.st-key-playback) {--bottom: calc(var(--tbar-h) + var(--gap));}
+.st-key-wall [data-testid="stLayoutWrapper"]:has(> .st-key-playback) {
+  position: static; margin-top: calc(-1 * var(--gap)); bottom: auto; align-self: flex-start;
+}
+.st-key-wall:has(.st-key-playback) .st-key-focus_main {border-radius: var(--r-card) var(--r-card) 0 0; border-bottom-color: transparent;}
+.st-key-wall .st-key-playback {
+  border-radius: 0 0 var(--r-card) var(--r-card); border-top-color: var(--line); box-shadow: none;
+  width: 100% !important;
+}
+.st-key-rec_pick {padding: 4px 8px 8px; gap: 6px !important; min-height: 0; flex: 1 1 0;}
+[data-testid="stLayoutWrapper"]:has(> .st-key-rec_pick) {flex: 1 1 0; min-height: 0;}
+.step {
+  display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 11.5px; font-weight: 700; letter-spacing: .06em;
+  text-transform: uppercase; color: var(--ink-3);
+}
+.step b {
+  display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; border-radius: 50%;
+  font-size: 11px; font-weight: 500; letter-spacing: 0; background: var(--chosen-fill); color: var(--chosen-ink);
+  border: 1px solid var(--chosen-edge);
+}
+.step i {margin-left: auto; font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none; color: var(--ink-3);}
+[data-testid="stLayoutWrapper"]:has(> .st-key-rec_days) {flex: 1 1 0; min-height: 0;}
+.st-key-rec_days {height: 100%; overflow-y: auto; gap: 4px !important; padding-right: 2px; scrollbar-width: thin; scrollbar-color: var(--raised) transparent;}
+.st-key-rec_days button {
+  justify-content: flex-start; min-height: 36px; padding: 0 10px; border-radius: 10px; border: 1px solid transparent;
+  background: transparent; color: var(--ink); font-variant-numeric: tabular-nums;
+  transition: background .15s, border-color .15s, padding .15s;
+}
+.st-key-rec_days button > div {justify-content: flex-start;}
+.st-key-rec_days button p {font-size: 13.5px; font-weight: 500;}
+.st-key-rec_days button:hover:not(:disabled) {background: var(--bg-200); padding-left: 13px; transform: none; box-shadow: none;}
+.st-key-rec_days button[kind="secondary"] {
+  background: var(--chosen-fill); border-color: var(--chosen-edge); color: var(--chosen-ink);
+  box-shadow: none;
+}
+
+/* ---------- Search page, 2026-11-15: the search card and "Recent Searches" side by side (the raw log
+   table and the fixed examples are gone: user, "it looks specific for the training videos") ---------- */
+.st-key-search_page .st-key-sec_recent {
+  background: var(--sheen), var(--control); border: 1px solid var(--line); border-radius: var(--r-card);
+  box-shadow: none; padding: 14px 16px 12px; gap: 8px !important;
+}
+.st-key-search_page .st-key-sec_recent h2 {padding: 0;}
+.st-key-recent_list {max-height: 252px; overflow-y: auto; gap: 2px !important; margin: 0 -8px; padding: 0 2px;
+  scrollbar-width: thin; scrollbar-color: var(--raised) transparent;}
+.st-key-recent_list [class*="st-key-past_"]:not([class*="past_open"]) {
+  flex-wrap: nowrap !important; gap: 10px !important; padding: 6px 8px; border-radius: 10px; transition: background .15s;
+}
+.st-key-recent_list [class*="st-key-past_"]:not([class*="past_open"]):hover {background: var(--bg-200);}
+.st-key-recent_list [class*="st-key-past_"] > :first-child {flex: 1 1 0; min-width: 0;}
+.st-key-recent_list [class*="st-key-past_"] > :last-child {flex: none; width: auto !important;}
+.st-key-recent_list button {min-height: 30px; padding: 0 12px;}
+.st-key-recent_list button p {font-size: 13px;}
+.rs {display: grid; grid-template-columns: auto minmax(0, 1fr); column-gap: 8px; row-gap: 2px; align-items: center;}
+.rs-kind {font-size: 10.5px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; padding: 2px 7px; border-radius: 5px;
+  background: rgba(255, 255, 255, .06); color: var(--ink-2);}
+.rs.open .rs-kind {background: var(--chosen-fill); color: var(--chosen-ink);}
+.rs-text {font-size: 13.5px; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;}
+.rs-meta {grid-column: 1 / -1; font-size: 12px; color: var(--ink-3); font-variant-numeric: tabular-nums; white-space: nowrap;
+  overflow: hidden; text-overflow: ellipsis;}
+.st-key-search_page .st-key-sec_query {min-height: 300px; box-sizing: border-box;}
+
+/* ======================================================================================================
+   NABEEH design system, 2026-11-18 (user: "make the dashboard follow its criteria and identity").
+   Black base, sky blue = interaction, yellow = attention only (a match, a live alert, "found"),
+   IBM Plex Sans Arabic for text and IBM Plex Mono for machine data, weights 400 / 500 / 700,
+   radius 4 / 8 / 14, no shadows: layers are bg-000 -> bg-100 -> bg-200.
+   ====================================================================================================== */
+html, body, .stApp {font-family: var(--font-sans);}
+/* machine data in mono: camera ids, times, counts, scores, small uppercase labels */
+.clock, .pill-date, .pill b, .count, .mode-note, .ruler, .tick, .page-no, .cam-id, .pb-cam b, .live-tag, .state,
+.strip, .rs-kind, .rs-meta, .col-title, .al-top .sev, .al-top .dec, .tag-main, .tile b, .step,
+[data-testid="stSliderThumbValue"], [data-testid="stSliderTickBar"],
+.st-key-bell button p, .st-key-header .st-key-nav_alerts a :is(span, p),
+.st-key-cam_tree [class*="st-key-grp_"] button p,
+[class*="st-key-card_"] [data-testid="stCaptionContainer"] {
+  font-family: var(--font-mono); font-variant-numeric: tabular-nums;
+}
+.col-title, .rs-kind, .al-top .sev, .state, .live-tag {letter-spacing: .08em;}
+/* type scale: title 24/700, heading 18/500, label 13/500, caption 12/400 */
+:is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) h1 {font-size: 24px; line-height: 32px; font-weight: 700;}
+:is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) h2 {font-size: 18px; line-height: 26px; font-weight: 500;}
+[data-testid="stCaptionContainer"] {font-size: 12px; line-height: 18px; color: var(--ink-muted);}
+[data-testid="stWidgetLabel"] p {font-size: 13px; font-weight: 500;}
+
+/* controls: line-strong border, bg-200 fill; focus ring 2 px sky with 2 px offset */
+[data-testid="stBaseButton-secondary"] {border-color: var(--line-strong);}
+[data-testid="stBaseButton-secondary"]:hover:not(:disabled) {border-color: var(--sky); color: var(--ink);}
+[data-baseweb="input"], [data-baseweb="select"] > div, [data-testid="stTextInputRootElement"], [data-baseweb="textarea"],
+[data-testid="stSelectbox"] > div > div, [data-testid="stNumberInputContainer"] {border-color: var(--line-strong) !important;}
+:focus-visible {outline-color: var(--sky);}
+/* primary button = sky fill + dark text (one per screen) */
+[data-testid="stBaseButton-primary"] {background: var(--sky) !important; border-color: var(--sky) !important; color: var(--on-accent) !important;}
+[data-testid="stBaseButton-primary"] p {color: var(--on-accent) !important; font-weight: 500;}
+[data-testid="stBaseButton-primary"]:hover:not(:disabled) {filter: none; background: #8fd6ff !important;}
+
+/* chosen things: sky-soft fill with sky text (no glow, no border) */
+.st-key-header [data-testid="stPageLink"] a:hover {background: var(--bg-200);}
+
+/* status and severity badges: yellow = needs attention, sky = confirmed, grey = false alarm */
+.al-top .sev {border-radius: var(--radius-sm);}
+.al-top.sev-high .sev {background: var(--yellow); color: var(--on-yellow);}
+.al-top.sev-medium .sev {background: var(--yellow-soft); color: var(--yellow);}
+.al-top .dec {border-radius: var(--radius-sm);}
+.al-top .dec.wait {background: var(--yellow); color: var(--on-yellow); border-color: var(--yellow);}
+.al-top .dec.ok {background: var(--sky-soft); color: var(--sky); border-color: var(--sky-soft);}
+.al-top .dec.no {background: var(--bg-200); color: var(--ink-muted); border-color: var(--line);}
+.st-key-alerts_page [class*="st-key-card_alert_"]:has(.sev-medium) {border-left-color: rgba(255, 212, 59, .45);}
+/* a camera in alert: the yellow badge (yellow fill, dark text) */
+.state.alert {background: var(--yellow); color: var(--on-yellow); padding: 1px 7px 1px 6px; border-radius: var(--radius-sm);}
+.state.alert::before {background: var(--on-yellow); box-shadow: none;}
+.count {border-radius: var(--radius-sm);}
+.count.over {background: var(--yellow); color: var(--on-yellow); border-color: var(--yellow);}
+.st-key-bell button::after, .st-key-header .st-key-nav_alerts a::after {background: var(--yellow);}
+.rs-kind, .tag-main {border-radius: var(--radius-sm);}
+.cover, .ruler {border-radius: var(--radius-sm);}
+
+/* the logo: NABEEH lockup (eye mark + NABEEH + Arabic name), the design system's own SVG file */
+.brand {gap: 0; padding-left: 8px;}
+.brand img {display: block; height: 40px; width: auto; flex: none;}
+/* small cards (the word is hidden): the alert badge is just a yellow dot again */
+@container (max-width: 290px) {
+  .tile-head .state.alert {background: none; padding: 0;}
+  .tile-head .state.alert::before {background: var(--yellow);}
+}
+/* Settings: the Remove pop-up buttons look like every other control; the over-limit button is yellow (attention) */
+.st-key-settings_page [data-testid="stPopover"] button {background: var(--bg-200); border: 1px solid var(--line-strong); color: var(--ink);}
+.st-key-set_alerts [data-testid="stBaseButton-primary"] {background: var(--yellow) !important; border-color: var(--yellow) !important;}
+.st-key-set_alerts [data-testid="stBaseButton-primary"]:hover:not(:disabled) {background: #ffe07a !important;}
+.st-key-set_alerts [data-testid="stBaseButton-primary"] p {color: var(--on-yellow) !important;}
+
+/* A real Streamlit image is visible immediately and beneath the native stream.
+   Reveal the overlay only after the camera route has delivered video bytes. */
+[class*="st-key-video_canvas_"] {position:relative; width:100%; gap:0 !important;}
+[class*="st-key-video_canvas_"] [data-testid="stElementContainer"]:has(.native-camera) {
+  position:absolute !important; inset:0; overflow:hidden; pointer-events:none; opacity:0;
+}
+:is(.st-key-big,[class*="st-key-tile_"],[class*="st-key-thumb_"]):has(.tile-head.video-ready)
+[class*="st-key-video_canvas_"] [data-testid="stElementContainer"]:has(.native-camera) {opacity:1;}
+.native-camera {display:block; width:100%; height:100%; object-fit:contain;}
+
+/* NABEEH responsive phone layout */
+
+/* The five primary destinations fit in one row. The logo and the secondary
+   alert shortcut share the row above, including on the smallest phones. */
+@media (max-width: 767px), (max-width: 960px) and (max-height: 550px) and (pointer: coarse) {
+  .st-key-shell {
+    min-height: 100svh;
+    padding-inline: env(safe-area-inset-left, 0px) env(safe-area-inset-right, 0px);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    box-sizing: border-box;
+  }
+  .st-key-shell > [data-testid="stLayoutWrapper"]:has(> .st-key-header),
+  .st-key-shell .st-key-header {
+    position: static;
+    background: var(--bg);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+  .st-key-shell .st-key-header {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    align-items: center;
+    height: auto !important;
+    min-height: 0;
+    gap: 0 2px !important;
+    padding: 0 6px 5px;
+    border-bottom: 1px solid var(--line);
+  }
+  .st-key-header:not(:has(.st-key-nav_rtx_status)) {grid-template-columns: repeat(4, minmax(0, 1fr));}
+  .st-key-header > [data-testid="stElementContainer"]:has(.brand) {
+    grid-column: 1 / 4;
+    grid-row: 1;
+    width: max-content;
+    max-width: 100%;
+  }
+  .st-key-header .brand {width: auto; height: 44px; margin: 0; padding-left: 4px;}
+  .st-key-header .brand img {height: 32px; max-width: 100%; object-fit: contain;}
+  .st-key-header > [data-testid="stElementContainer"]:has([data-testid="stSpace"]) {display: none;}
+  .st-key-header > [data-testid="stLayoutWrapper"] {
+    grid-row: 2;
+    width: 100% !important;
+    min-width: 0;
+  }
+  .st-key-header [data-testid="stElementContainer"]:has(> [data-testid="stPageLink"]),
+  .st-key-header [data-testid="stPageLink"] > div,
+  .st-key-header [data-testid="stPageLink"],
+  .st-key-header [data-testid="stPageLink"] a {width: 100%; min-width: 0;}
+  .st-key-header [data-testid="stPageLink"] a {
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 3px 0;
+    gap: 1px;
+    min-height: 48px;
+    height: auto;
+  }
+  .st-key-header [data-testid="stPageLink"] a::before {width: 17px; height: 17px; margin: 0;}
+  .st-key-header [data-testid="stPageLink"] a :is(span, p) {
+    font-size: clamp(11px, 3.05vw, 13px);
+    line-height: 1.25;
+    white-space: nowrap;
+  }
+  .st-key-nav_rtx_status a::before {
+    content: "" / "";
+    flex: none;
+    background: currentColor;
+    --monitor-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.6' stroke-linecap='round'%3E%3Crect x='2.5' y='3.5' width='19' height='13' rx='2'/%3E%3Cpath d='M12 16.5v4m-4 0h8'/%3E%3C/svg%3E");
+    -webkit-mask: var(--monitor-icon) center / contain no-repeat;
+    mask: var(--monitor-icon) center / contain no-repeat;
+  }
+  .st-key-header > [data-testid="stLayoutWrapper"]:has(> .st-key-nav_alerts) {
+    grid-row: 1;
+    grid-column: -3 / -1;
+    justify-self: end;
+    width: auto !important;
+    max-width: 100%;
+  }
+  .st-key-header .st-key-nav_alerts [data-testid="stPageLink"] a {
+    flex-direction: row;
+    min-height: 44px;
+    padding: 0 10px;
+    gap: 6px;
+    background: var(--bg);
+    border-color: transparent;
+  }
+  .st-key-shell :is(input:not([type="checkbox"]):not([type="radio"]):not([type="range"]), textarea) {font-size: 16px;}
+}
+
+/* Camera pages on phones. Keep the selected views and their native control
+   states from wall.view_css, and size the visible content to the phone. */
+@media (max-width: 767px), (max-width: 960px) and (max-height: 550px) and (pointer: coarse) {
+  .st-key-screen {
+    flex-direction: column !important;
+    min-height: 0;
+    gap: var(--gap) !important;
+    padding: 0 var(--gap) var(--gap) !important;
+  }
+  .st-key-screen > [data-testid="stLayoutWrapper"]:has(> :is(.st-key-cam_panel, .st-key-wall)) {
+    position: static;
+    flex: none !important;
+    align-self: stretch;
+    width: 100% !important;
+    min-width: 0;
+    height: auto;
+  }
+  .st-key-screen > [data-testid="stLayoutWrapper"]:has(> .st-key-cam_panel) {order: 1;}
+  /* A disconnected operator needs the login form before the empty feeds. */
+  .st-key-screen:has(.st-key-notice [data-testid="stCaptionContainer"])
+    > [data-testid="stLayoutWrapper"]:has(> .st-key-cam_panel) {order: -1;}
+  .st-key-screen .st-key-wall {
+    min-height: 0;
+    width: 100% !important;
+    padding: 0;
+  }
+  .st-key-screen .st-key-cam_panel {
+    width: 100% !important;
+    height: auto;
+    margin: 0;
+    padding: 8px;
+  }
+  .st-key-cam_panel :is(.st-key-cam_tree, .st-key-rec_days) {height: auto; overflow: visible;}
+  .st-key-cam_panel :is(.st-key-cam_tree, .st-key-rec_pick, .st-key-rec_days),
+  .st-key-cam_panel [data-testid="stLayoutWrapper"]:has(> :is(.st-key-cam_tree, .st-key-rec_pick, .st-key-rec_days)) {
+    flex: 0 0 auto;
+  }
+  .st-key-cam_panel :is(.st-key-panel_search, [class*="st-key-fold_"]) button {
+    width: 44px;
+    min-height: 44px;
+  }
+  .st-key-cam_panel :is(.st-key-cam_tree, .st-key-rec_days) button,
+  .st-key-cam_panel :is(summary, [data-testid="stFormSubmitButton"] button) {min-height: 44px;}
+  .st-key-cam_panel [data-testid="stForm"] {padding: 10px;}
+
+  /* The desktop toolbar shares the navigation row. Give it its own row
+     after the overview, or before an open camera for the Back control. */
+  .st-key-wall [data-testid="stLayoutWrapper"]:has(> .st-key-top_bar),
+  .st-key-wall .st-key-top_bar {
+    position: static !important;
+    inset: auto;
+    width: 100% !important;
+    z-index: auto;
+  }
+  .st-key-wall > [data-testid="stLayoutWrapper"]:has(> .st-key-top_bar) {order: 1;}
+  .st-key-wall:has(.st-key-focus_main) > [data-testid="stLayoutWrapper"]:has(> .st-key-top_bar) {order: 0;}
+  .st-key-wall .st-key-top_bar {flex-wrap: wrap !important; align-items: center; gap: 6px !important;}
+  /* Put the controls first so a long date never pushes the alert bell onto a third row. */
+  .st-key-wall .st-key-top_bar > [data-testid="stElementContainer"]:has(.pill) {order: 1;}
+  .st-key-top_bar > *, .st-key-top_bar .pill {max-width: 100%;}
+  .st-key-top_bar :is(.st-key-back, .st-key-bell) button {min-height: 44px !important;}
+  .st-key-top_bar .st-key-pager, .st-key-top_bar .st-key-layout_bar [role="radiogroup"] {height: auto;}
+  .st-key-top_bar .st-key-pager button, .st-key-top_bar .st-key-layout_bar [role="radiogroup"] button {
+    min-width: 44px;
+    min-height: 44px !important;
+  }
+
+  .st-key-wall .st-key-grid_view {
+    grid-template-columns: minmax(0, 1fr) !important;
+    grid-auto-rows: auto;
+  }
+  .st-key-wall .st-key-grid_view > [data-testid="stLayoutWrapper"] {grid-row: auto !important;}
+  .st-key-wall .st-key-focus_view {flex-direction: column !important; align-items: stretch;}
+  .st-key-wall .st-key-focus_view > [data-testid="stLayoutWrapper"]:has(> :is(.st-key-focus_main, .st-key-thumbs)),
+  .st-key-wall > [data-testid="stLayoutWrapper"]:has(> .st-key-playback) {
+    width: 100% !important;
+    min-width: 0;
+    flex: none !important;
+  }
+  .st-key-wall .st-key-thumbs {max-height: none; overflow: visible; padding: 0;}
+  .st-key-wall :is([class*="st-key-tile_"], [class*="st-key-thumb_"], .st-key-big) img {
+    aspect-ratio: 16 / 9;
+    width: 100% !important;
+    height: auto !important;
+    object-fit: contain;
+    transform: none;
+  }
+  /* The spotlight strip duplicates the camera name, area and state in the
+     header. Keep the camera pixels clear, including after a touch hover. */
+  .st-key-wall [data-testid="stElementContainer"]:has(.strip) {display: none;}
+  .st-key-wall .tile-head {
+    height: auto;
+    min-height: var(--head-h);
+    padding: 7px 10px;
+    column-gap: 6px;
+    row-gap: 2px;
+    flex-wrap: wrap;
+  }
+  .st-key-wall .tile-head .name {
+    flex: 0 1 auto;
+    max-width: 55%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .st-key-wall .tile-head .area {flex: 1 1 0;}
+  .st-key-wall .tile-head .end {display: contents;}
+  .st-key-wall .tile-head .recent-id {
+    order: 1;
+    flex: 1 1 100%;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    color: var(--ink-2);
+    font-size: 12px;
+  }
+
+  .st-key-wall [data-testid="stLayoutWrapper"]:has(> .st-key-mode_row) {
+    position: static;
+    width: 100% !important;
+  }
+  .st-key-wall .st-key-mode_row {
+    padding: 8px;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+  }
+  .st-key-mode_row > [data-testid="stElementContainer"]:has([data-testid="stSpace"]),
+  .st-key-mode_row > [data-testid="stSpace"] {display: none;}
+  .st-key-mode_row .st-key-mode_bar,
+  .st-key-mode_row [data-testid="stLayoutWrapper"]:has(> .st-key-opt_tracking) {
+    flex: 1 1 100%;
+    width: 100% !important;
+    min-width: 0;
+  }
+  .st-key-mode_row .st-key-mode_bar [role="radiogroup"] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    height: auto;
+    background: var(--control) !important;
+  }
+  .st-key-mode_row .st-key-mode_bar [role="radiogroup"] button {min-height: 44px !important; padding: 0 4px;}
+  .st-key-mode_row .st-key-opt_tracking:has(.st-key-show_pose) {flex-wrap: wrap !important;}
+  .st-key-mode_row .st-key-opt_tracking > .st-key-show_pose {flex: 0 0 146px !important;}
+  .st-key-opt_tracking .st-key-show_pose label {min-height: 44px;}
+  .st-key-mode_row > [data-testid="stElementContainer"]:has(.mode-note) {
+    display: block;
+    max-width: 100%;
+  }
+  .st-key-mode_row .mode-note {
+    height: auto;
+    line-height: 1.35;
+    max-width: 100%;
+    white-space: normal;
+    background: none !important;
+    border: 0 !important;
+    padding: 2px 4px;
+    color: var(--ink-2);
+  }
+  .st-key-focus_main .st-key-opt_search {flex-wrap: wrap !important; overflow: visible !important;}
+  .st-key-opt_search > * {max-width: 100%; min-width: 0;}
+  .st-key-opt_search .st-key-wall_search {width: 100% !important;}
+
+  .st-key-wall .st-key-playback {height: auto !important; padding: 10px 12px !important; gap: 8px !important;}
+  .st-key-playback .st-key-pb_row {
+    display: grid !important;
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+    height: auto;
+    gap: 4px 8px !important;
+  }
+  .st-key-pb_row > [data-testid="stLayoutWrapper"]:has(> .st-key-transport) {
+    grid-row: 2;
+    grid-column: 1 / -1;
+    justify-self: center;
+  }
+  .st-key-pb_row .pb-cam {flex-wrap: wrap; align-items: center; gap: 3px 6px; white-space: normal; overflow-wrap: anywhere;}
+  .st-key-pb_row .st-key-pb_right {gap: 5px !important;}
+  .st-key-pb_row .st-key-transport button {width: 44px; min-height: 44px !important;}
+  .st-key-playback .st-key-timeline {height: 44px;}
+  .st-key-timeline .ruler {overflow: hidden;}
+  .st-key-timeline .tick:nth-child(even) {display: none;}
+}
+
+@media (min-width: 600px) and (max-width: 960px) and (max-height: 550px) and (pointer: coarse) {
+  .st-key-wall .st-key-grid_view {grid-template-columns: repeat(2, minmax(0, 1fr)) !important;}
+  .st-key-mode_row .st-key-mode_bar [role="radiogroup"] {grid-template-columns: repeat(4, minmax(0, 1fr));}
+}
+
+/* Operator pages on a phone, including a rotated handset. */
+@media (max-width: 767px), (max-width: 960px) and (max-height: 550px) and (pointer: coarse) {
+  .st-key-body :is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page, .st-key-rtx_status_page) {
+    box-sizing: border-box;
+    min-width: 0;
+    min-height: 0;
+    width: calc(100% - 2 * var(--gap));
+    margin-inline: var(--gap);
+    padding: clamp(10px, 2.8vw, 16px);
+  }
+  :is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) :is(input, textarea) {
+    font-size: 16px;
+  }
+  :is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) :is(
+    [data-testid="stButton"] button, [data-testid="stFormSubmitButton"] button,
+    [data-testid="stPopover"] button, [data-testid="stButtonGroup"] button,
+    [data-testid="stFileUploaderDropzone"] button
+  ) {
+    min-height: 44px;
+  }
+  :is(.st-key-search_page, .st-key-settings_page) [role="tablist"] {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    box-sizing: border-box;
+  }
+  :is(.st-key-search_page, .st-key-settings_page) [data-testid="stTab"] {
+    width: 100%;
+    min-width: 0;
+    min-height: 46px;
+    height: auto;
+    padding: 4px;
+    white-space: normal;
+    text-align: center;
+  }
+  :is(.st-key-search_page, .st-key-settings_page) [data-testid="stTab"] p {
+    white-space: normal;
+    line-height: 1.22;
+  }
+  /* Wrap keyed widgets without fighting Streamlit's desktop column weights. */
+  :is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+  :is(.st-key-search_page, .st-key-alerts_page, .st-key-settings_page) [data-testid="stHorizontalBlock"] > [data-testid="stColumn"] {
+    min-width: 0;
+    width: 100%;
+  }
+  .st-key-search_page [data-testid="stHorizontalBlock"]:has(> [data-testid="stLayoutWrapper"] > .st-key-search_head),
+  .st-key-settings_page .st-key-set_head {
+    flex-wrap: wrap !important;
+    gap: 8px;
+  }
+  .st-key-search_page [data-testid="stLayoutWrapper"]:has(> .st-key-search_head),
+  .st-key-settings_page .st-key-set_head [data-testid="stLayoutWrapper"]:has(> .st-key-set_title) {
+    flex: 1 0 100%;
+  }
+  .st-key-search_page :is(.st-key-sec_query, .st-key-sec_recent),
+  .st-key-alerts_page .st-key-alert_video, .st-key-settings_page [class*="st-key-sec_"] {
+    padding: 10px;
+    min-width: 0;
+  }
+  .st-key-search_page .st-key-sec_query {min-height: 0;}
+  .st-key-search_page .st-key-recent_list {margin-inline: 0;}
+  .st-key-search_page [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] [class*="st-key-card_res_"]) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr));
+  }
+  .st-key-search_page [class*="st-key-card_res_"] {min-width: 0;}
+  .st-key-search_page [data-testid="stFileUploaderDropzone"] {flex-wrap: wrap; gap: 6px;}
+
+  .st-key-alerts_page .tiles {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 116px), 1fr));
+    gap: 6px;
+  }
+  .st-key-alerts_page .tile {padding: 7px 9px;}
+  .st-key-alerts_page .tile b {font-size: 20px;}
+  .st-key-alerts_page .st-key-alert_filters [data-testid="stButtonGroup"] > :last-child {
+    flex-wrap: wrap;
+    max-width: 100%;
+  }
+  .st-key-alerts_page .al-top {
+    flex-wrap: wrap;
+    gap: 4px 7px;
+    white-space: normal;
+  }
+  .st-key-alerts_page .al-top b {overflow: visible; overflow-wrap: anywhere;}
+  .st-key-alerts_page .al-top .dec {margin-left: 0;}
+  .st-key-alerts_page [class*="st-key-card_alert_"] {padding: 10px;}
+  .st-key-alerts_page [class*="st-key-card_alert_"] [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .st-key-alerts_page [class*="st-key-card_alert_"] [data-testid="stColumn"] button {
+    padding-inline: 3px;
+  }
+  .st-key-alerts_page [data-testid="stColumn"]:has(.st-key-alert_video) {
+    align-self: auto;
+    position: static;
+  }
+  /* A long queue stays browsable above the selected screenshot. */
+  .st-key-alerts_page [data-testid="stColumn"]:has([class*="st-key-card_alert_"]) {
+    max-height: clamp(18rem, 54svh, 30rem);
+    overflow-y: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-3) var(--control);
+  }
+  .st-key-alerts_page .st-key-alert_video img {
+    height: auto;
+    max-width: 100%;
+    max-height: 75svh;
+    object-fit: contain;
+  }
+
+  /* The desktop headings each describe a different column. Within an editable
+     row restore Streamlit's original widget labels so each field identifies itself. */
+  .st-key-settings_page :is(.st-key-sec_groups, .st-key-sec_cameras) [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"] .col-title) {
+    display: none;
+  }
+  .st-key-settings_page :is([class*="st-key-row_"], [data-testid="stForm"]) [data-testid="stWidgetLabel"] {
+    display: flex;
+    visibility: visible;
+  }
+  .st-key-settings_page [class*="st-key-row_"] {
+    margin: 0;
+    padding: 10px 8px;
+    border: 1px solid var(--line);
+  }
+  .st-key-settings_page :is([class*="st-key-row_"], .st-key-sec_defaults, .st-key-sec_restricted_rule)
+  [data-testid="stHorizontalBlock"]:has(> [data-testid="stColumn"]) {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 132px), 1fr));
+    align-items: end;
+    gap: 8px;
+  }
+  .st-key-settings_page [class*="st-key-row_cam_"] [data-testid="stColumn"]:has(.cam-id) {grid-column: 1 / -1;}
+  .st-key-settings_page [data-testid="stColumn"]:not(:has([data-testid="stElementContainer"], [data-testid="stLayoutWrapper"])) {
+    display: none;
+  }
+  .st-key-rtx_status_page .rtx-report {min-width: 0;}
+  .st-key-rtx_status_page .rtx-report dl {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 128px), 1fr));
+    gap: 6px;
+  }
+  .st-key-rtx_status_page .rtx-report dl > div {min-width: 0; padding: 8px 10px;}
+  .st-key-rtx_status_page .rtx-scroll {
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    scrollbar-color: var(--ink-3) var(--control);
+  }
+  .st-key-rtx_status_page .rtx-report :is(th, td) {padding: 8px;}
+  .st-key-rtx_status_page .rtx-scroll tr > th:first-child {
+    position: sticky;
+    left: 0;
+    background: var(--bg-100);
+  }
+}
+
+@media (max-width: 600px) {
+  .st-key-alerts_page .tiles {grid-template-columns: repeat(2, minmax(0, 1fr));}
+}
+
+/* End NABEEH responsive phone layout */

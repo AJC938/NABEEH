@@ -1,0 +1,14 @@
+# Fix 2: BoT-SORT = ByteTrack + appearance (ReID) matching. Same 1 s memory as the baseline,
+# so any change comes from appearance.
+tracker_type: botsort
+track_high_thresh: 0.25
+track_low_thresh: 0.1
+new_track_thresh: 0.25
+track_buffer: 30
+match_thresh: 0.8
+fuse_score: True
+gmc_method: none          # camera-motion compensation off: CCTV (and these MOT17 clips) are static
+proximity_thresh: 0.5     # appearance is only used when boxes overlap at least this much
+appearance_thresh: 0.8    # min appearance similarity to accept a match
+with_reid: True
+model: auto               # reuse YOLO's own features (no extra model, no face data)

@@ -1,0 +1,45 @@
+# Python 3.11. Install into a virtual environment:
+#   python -m venv .venv && source .venv/bin/activate
+#   pip install -r requirements.txt
+# CPU-only torch (no NVIDIA GPU on the dev machine):
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+# Phase 1: detection + tracking
+torch==2.14.0+cpu; sys_platform != "darwin"
+torchvision==0.29.0+cpu; sys_platform != "darwin"
+torch==2.14.1; sys_platform == "darwin"
+torchvision==0.29.1; sys_platform == "darwin"
+ultralytics==8.4.163
+lap==0.5.13            # ByteTrack assignment
+opencv-python==5.0.0.93
+numpy==2.4.6
+PyYAML==6.0.3
+
+psutil==7.2.2          # database lock: checks whether another pipeline run is still alive
+
+# Phase 2: ReID (OSNet appearance vectors, track reconnection, photo search)
+# PyPI "torchreid" is a pure-Python repackaging of the official MIT deep-person-reid code
+# (the official repo needs a C compiler to install). Weights: see config/thresholds.yaml `reid`.
+torchreid==0.2.5
+gdown==6.4.0           # downloads the OSNet weights from the torchreid model zoo (Google Drive)
+tensorboard==2.21.0    # not used by us, but torchreid imports it on startup
+
+# Phase 2: operator dashboard (settings in .streamlit/config.toml: localhost only, no usage stats)
+streamlit==1.64.0
+
+# Phase 3: Arabic text + voice search. One library for all three pretrained models:
+# CLIP (openai/clip-vit-base-patch32), MarianMT AR->EN (Helsinki-NLP/opus-mt-ar-en),
+# Whisper (openai/whisper-small). Models download from Hugging Face on first use.
+transformers==5.17.0
+sentencepiece==0.2.2   # the Marian translator's tokenizer
+sacremoses==0.2.0      # the Marian translator's text normalisation
+
+# Phase 1: tracking evaluation
+motmetrics==1.4.0      # IDF1, MOTA, ID switches (its iou_matrix breaks on NumPy 2; eval uses its own)
+scipy==1.17.1          # Hungarian matching for MOT17 distractor removal
+pandas==3.0.6          # used by motmetrics
+
+# SENTRY DIFFER body appearance encoder
+timm==1.0.15
+yacs==0.1.8
+torchinfo==1.8.0

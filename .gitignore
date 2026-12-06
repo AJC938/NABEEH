@@ -1,0 +1,34 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Model weights and caches (download separately, see README)
+*.pt
+*.pth
+*.onnx
+*.engine
+/ai_vision/weights/
+/ai_vision/models/
+.model-cache/
+.mac-wheels/
+runtime/
+
+# Local data: recordings, databases, people catalogue, logs
+NABEEH/data/
+
+*.db
+*.sqlite
+*.sqlite3
+*.jsonl
+*.log
+*.mp4
+*.mkv
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/

@@ -1,0 +1,40 @@
+# One entry per camera. `source` is a video file, an image folder (MOT17), or later an RTSP URL.
+# start_time: UTC seconds of the first frame. MOT17 has no real clock, so we use 0.
+# gt: optional ground-truth file (MOT format) used by the evals.
+# name / area: shown on the dashboard (its camera list is grouped by area).
+# replay_start: MOT17 has no real date, so the dashboard's Records page shows clips with start_time 0
+#   as recorded on this local day and time (a display label only; real recordings bring their own).
+# main: the main camera (big in the Spotlight layout, first in lists).
+# groups: camera groups (a camera's group is its `area`), each with an optional max_people.
+# max_people (camera / group): no more than this many people; default_limits (area = a drawn
+#   counting area, camera, group): used where none is set. All set on the dashboard's Settings
+#   page, which rewrites this file (only this comment block is kept).
+replay_start: '2026-09-26 14:00:00'
+cameras:
+  cam01:
+    source: data/mot17/MOT17-02-FRCNN
+    start_time: 0.0
+    gt: data/mot17/MOT17-02-FRCNN/gt/gt.txt
+    name: Plaza
+    area: room1
+    max_people: 5
+  cam02:
+    source: data/mot17/MOT17-04-FRCNN
+    start_time: 0.0
+    gt: data/mot17/MOT17-04-FRCNN/gt/gt.txt
+    name: Street at night
+    area: room3
+  cam03:
+    source: data/mot17/MOT17-09-FRCNN
+    start_time: 0.0
+    gt: data/mot17/MOT17-09-FRCNN/gt/gt.txt
+    name: Shop entrance
+    area: room3
+default_limits:
+  area: 20
+  group: 50
+groups:
+  room1: {}
+  room2: {}
+  room3: {}
+main: cam03

@@ -1,0 +1,8 @@
+# Baseline: Ultralytics ByteTrack defaults (motion + box overlap only, no appearance).
+tracker_type: bytetrack
+track_high_thresh: 0.25   # first-stage match: boxes above this score
+track_low_thresh: 0.1     # second-stage match: low-score boxes (recover partly hidden people)
+new_track_thresh: 0.25    # start a new track only above this score
+track_buffer: 30          # frames a lost track is kept before its ID is dropped (30 = 1 s at 30 fps)
+match_thresh: 0.8
+fuse_score: True
