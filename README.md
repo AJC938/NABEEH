@@ -38,47 +38,30 @@
 
 ## Contents
 
-1. [The problem](#1-the-problem)
-2. [Our solution](#2-our-solution)
+1. [The problem](#1-the-problem) · 2. [Our solution](#2-our-solution)
 3. [Objectives and how we measure them](#3-objectives-and-how-we-measure-them)
 4. [Constraints and standards](#4-constraints-and-standards)
 5. [Choosing the design](#5-choosing-the-design)
 6. [System architecture and network](#6-system-architecture-and-network)
 7. [Hardware](#7-hardware)
-8. [The AI pipeline](#8-the-ai-pipeline)
+8. [The AI pipeline](#8-the-ai-pipeline) · [The identity algorithm](#the-identity-algorithm)
 9. [The dashboard](#9-the-dashboard)
 10. [Engineering numbers](#10-engineering-numbers)
 11. [Testing and results](#11-testing-and-results)
 12. [Impact, ethics and next steps](#12-impact-ethics-and-next-steps)
-13. [Repository layout](#13-repository-layout)
-14. [Run it](#14-run-it)
-15. [Team](#15-team)
+13. [Repository layout](#13-repository-layout) · 14. [Run it](#14-run-it) · 15. [Team](#15-team)
 
 ---
 
 ## 1. The problem
 
-In crowded places such as malls, stadiums and large gatherings, emergencies are noticed too late.
-
-- **Too many screens.** Operators watch many camera feeds at once and miss what matters.
-- **Slow manual search.** Finding one person, like a lost child, means replaying camera after camera.
-- **Late alerts.** A fall or an overcrowded area is often seen only after it has already escalated.
-
-<p align="center"><img src="docs/slides/01-problem.jpg" width="85%" alt="The problem"></p>
+In crowded places such as malls, stadiums and large gatherings, emergencies are noticed too late. Operators watch many camera feeds at once, finding one lost person means replaying camera after camera, and a fall or an overcrowded area is often seen only after it has escalated.
 
 ## 2. Our solution
 
-**NABEEH** (نبيه, "the attentive one") turns the cameras a venue already has into an early-warning assistant. It watches every feed for the operator and does three jobs:
+**NABEEH** (نبيه, "the attentive one") turns the cameras a venue already has into an early-warning assistant. It watches every feed for the operator, gives each person one anonymous number (`P-number`) across all cameras, and raises crowd and fall alerts with evidence. NABEEH never uses names or face recognition to identify people, and the **operator always makes the final decision**.
 
-| Job | What the operator gets |
-|---|---|
-| **Crowd alert** | An alert when too many people stay in a zone |
-| **Fall alert** | A flag when a person may have fallen |
-| **Find a person** | One ID per person across all cameras, with the last place and time they were seen |
-
-Each person gets an anonymous number (`P-number`). NABEEH never uses names or face recognition to identify people, and it always shows evidence so the **operator makes the final decision**.
-
-<p align="center"><img src="docs/slides/02-solution.jpg" width="85%" alt="Our solution"></p>
+<p align="center"><img src="docs/diagrams/overview.png" width="100%" alt="Problem to solution"></p>
 
 ## 3. Objectives and how we measure them
 
@@ -90,11 +73,6 @@ The high-level goal supports safer mass gatherings, faster decisions and Edge AI
 | **LLO-2 · Keep one identity** | ≥ 54/60 correct handoffs between cameras · 0 wrong merges · typed, timed event records |
 | **LLO-3 · Deliver on time** | Alert ≤ 3 s · ≥ 10 FPS per camera · data loss ≤ 5% · ≥ 60 min continuous run |
 
-<details>
-<summary>Show the objective and specification slides</summary>
-<p align="center"><img src="docs/slides/03-objectives.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/04-design-specs.jpg" width="85%"></p>
-</details>
 
 ## 4. Constraints and standards
 
@@ -113,59 +91,50 @@ The high-level goal supports safer mass gatherings, faster decisions and Edge AI
 | **IEC 62676-4** (video surveillance) | Camera placement and coverage |
 | **Saudi PDPL** (personal data protection) | Anonymous IDs, consent, limited access |
 
-<details>
-<summary>Show the constraints, standards and assumptions slides</summary>
-<p align="center"><img src="docs/slides/05-constraints.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/06-standards.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/07-assumptions.jpg" width="85%"></p>
-</details>
 
 ## 5. Choosing the design
 
 We compared three concepts: an **aerial drone**, **fixed CCTV** and a **smartphone app**. The drone was rejected for safety: it can fall on the crowd, flying over people is not permitted, and it is hard to use indoors (risk score 15 vs 8 for CCTV). Fixed CCTV has no flying hardware, works indoors and uses cameras that sites already have.
 
-<p align="center"><img src="docs/slides/08-why-cctv.jpg" width="85%" alt="Why fixed CCTV"></p>
+**Two key choices:**
 
-<details>
-<summary>Why a Mac mini, and why a 0.82 identity threshold?</summary>
-<p align="center"><img src="docs/slides/13-design-choices.jpg" width="85%"></p>
-</details>
+- **Why a Mac mini?** It ran both cameras at **18.9 FPS** (need ≥ 10) with everything local. The Jetson Orin Nano we tried first was not fast enough for the full model set.
+- **Why a 0.82 identity threshold?** Views of the same person scored 0.89–0.96 and different people at most 0.78, so 0.82 sits in the gap. See [the identity algorithm](#the-identity-algorithm).
 
 ## 6. System architecture and network
 
-From camera to operator in four steps:
+<p align="center"><img src="docs/diagrams/architecture.png" width="100%" alt="System architecture and network"></p>
 
-```
- Hikvision camera 1 ─┐   PoE + video          Ethernet / RTSP (TCP)
-                     ├──────────► TP-Link PoE switch ─────────────► Mac mini M4 (AI host)
- Hikvision camera 2 ─┘   (one cable each)                              │ detect · track · Re-ID · alerts
-                                                                       ▼
-                                                          NABEEH dashboard (operator decides)
-```
-
-- **Input:** two IP cameras stream live video.
-- **Network:** a PoE switch powers both cameras and carries their video over one cable each. All devices sit on one local network with fixed IP addresses.
-- **Protocol:** RTSP over TCP (so no part of a frame is lost), main stream of each camera, decoded by FFmpeg to 960 × 540.
-- **Processing:** a local AI host runs detection, tracking, re-identification and alerts. Nothing goes to the cloud.
-- **Output:** the dashboard runs locally (`127.0.0.1:8502`). Camera logins are typed into it and kept in memory only, never saved to disk.
-
-<p align="center"><img src="docs/slides/09-architecture.jpg" width="85%" alt="System architecture"></p>
+| Layer | What we used | Why |
+|---|---|---|
+| Input | 2 × Hikvision IP cameras, main stream (channel 101) | Live video from two fixed views |
+| Power + network | TP-Link PoE switch, **IEEE 802.3af** | One cable per camera carries power and video |
+| Streaming | **RTSP over TCP** (RFC 7826), decoded by FFmpeg to 960 × 540 | TCP avoids broken frames from lost packets |
+| Addressing | Fixed IPs on one local subnet (`192.168.1.x`) | Cameras are always found at the same address |
+| Processing | Mac mini M4 runs the whole AI pipeline | Nothing leaves the site (Saudi PDPL) |
+| Output | Dashboard at `127.0.0.1:8502` | Camera logins are typed in and kept in memory only |
 
 ## 7. Hardware
 
-| Part | Role |
-|---|---|
-| 2 × Hikvision IP cameras | Live video input (RTSP) |
-| TP-Link PoE switch | Power and network for both cameras |
-| Apple Mac mini (M4, 16 GB) | AI host: detection, tracking, Re-ID, alerts and dashboard |
-| NVIDIA Jetson Orin Nano | Edge option we tested first; not fast enough for the full model set |
-| NABEEH demo tower | Holds the screen, cameras and network for the live demo |
+<p align="center">
+  <img src="media/hardware/demo-tower.jpg" height="520" alt="NABEEH demo tower">
+  <br><b>NABEEH demo tower</b>: both cameras, the PoE switch and the live dashboard in one stand
+</p>
 
-<p align="center"><img src="docs/slides/10-hardware.jpg" width="85%" alt="Hardware"></p>
+<table>
+  <tr>
+    <td align="center" width="50%"><img src="media/hardware/hikvision-camera.jpg" width="100%"><br><b>2 × Hikvision IP cameras</b><br><sub>Input · live video over RTSP</sub></td>
+    <td align="center" width="50%"><img src="media/hardware/poe-switch.jpg" width="100%"><br><b>TP-Link PoE switch</b><br><sub>Network · powers both cameras</sub></td>
+  </tr>
+  <tr>
+    <td align="center" width="50%"><img src="media/hardware/mac-mini-m4.png" width="100%"><br><b>Apple Mac mini · M4 · 16 GB</b><br><sub>AI host · runs the whole pipeline and the dashboard</sub></td>
+    <td align="center" width="50%"><img src="media/hardware/jetson-orin-nano.jpg" width="80%"><br><b>NVIDIA Jetson Orin Nano</b><br><sub>Edge option · tested first, not fast enough for the full model set</sub></td>
+  </tr>
+</table>
 
 ## 8. The AI pipeline
 
-From a live frame to one ID per person:
+<p align="center"><img src="docs/diagrams/pipeline.png" width="100%" alt="AI pipeline"></p>
 
 | Step | What happens | Model / method |
 |---|---|---|
@@ -176,35 +145,36 @@ From a live frame to one ID per person:
 | 5 · Appearance | Turn a clear view into an appearance vector | **OSNet** (fast) + **DIFFER EVA02-L** (accurate) |
 | 6 · Match | Compare with known people and give one global ID | Our identity algorithm |
 | In parallel | Body pose for fall alerts, zones for crowd alerts | **YOLO26n-pose** + zone rules |
-| Save + show | Typed, timed records, then the dashboard | SQLite → Streamlit |
 
-The identity algorithm is our own work: a match needs similarity **≥ 0.82** and a lead of **≥ 0.08** over the next closest person, and two records of one person (similarity ≥ 0.85) are merged so nobody keeps two numbers. More in the [technical deep dive](docs/TECHNICAL.md).
+### The identity algorithm
 
-<p align="center"><img src="docs/slides/11-ai-pipeline.jpg" width="85%" alt="AI pipeline"></p>
+This is our own work. It decides when a person keeps their number, waits, or gets a new one:
+
+<p align="center"><img src="docs/diagrams/identity.png" width="100%" alt="Identity algorithm"></p>
+
+More detail on every model, dataset and threshold in the [technical deep dive](docs/TECHNICAL.md).
 
 ## 9. The dashboard
 
-**The same person keeps one ID in both cameras.** P30 is detected and tracked on one camera, then keeps the same number on the other. A new person stays *Identifying* until the evidence is enough.
+**The same person keeps one ID in both cameras.** P30 is tracked on one camera, then keeps the same number on the other. A new person stays *Identifying* until the evidence is enough.
 
-<p align="center"><img src="docs/slides/14-tracking.jpg" width="85%" alt="Tracking across cameras"></p>
-
-**Search in Arabic, review ranked candidates.** The operator types (or says) a description like "someone in black"; NABEEH returns the top 5 candidates, and the operator confirms one and jumps to its video. Search also works by photo or by P-number.
-
-<p align="center"><img src="docs/slides/15-search.jpg" width="85%" alt="Person search"></p>
-
-**Every alert comes with evidence.** Capacity zone, restricted zone and person down, each saved with a picture the operator can check.
-
-<p align="center"><img src="docs/slides/16-alerts.jpg" width="85%" alt="Alerts"></p>
-
-<details>
-<summary>More screenshots</summary>
-
-| Live wall | Tracking |
+| Camera 5 | Camera 4 |
 |---|---|
-| <img src="media/dashboard-live.jpg" width="100%"> | <img src="media/tracking-cctv4.jpg" width="100%"> |
-| **Person down** | **Restricted zone** |
-| <img src="media/alert-person-down.jpg" width="100%"> | <img src="media/alert-restricted-zone.jpg" width="100%"> |
-</details>
+| <img src="media/tracking-cctv5.jpg" width="100%"> | <img src="media/tracking-cctv4.jpg" width="100%"> |
+
+**Search in Arabic, review ranked candidates.** The operator types or says a description like "someone in black"; NABEEH returns the top 5 candidates, and the operator confirms one and jumps to its video. Search also works by photo or by P-number.
+
+| Query | Top 5 candidates |
+|---|---|
+| <img src="media/search.jpg" width="100%"> | <img src="media/search-candidates.jpg" width="100%"> |
+
+**Every alert comes with evidence the operator can check.**
+
+| Capacity zone | Restricted zone | Person down |
+|---|---|---|
+| <img src="media/alert-capacity-zone.jpg" width="100%"> | <img src="media/alert-restricted-zone.jpg" width="100%"> | <img src="media/alert-person-down.jpg" width="100%"> |
+
+<p align="center"><img src="media/dashboard-live.jpg" width="100%" alt="Live wall"><br><sub>The live wall: both cameras, alerts and identities in one screen</sub></p>
 
 ## 10. Engineering numbers
 
@@ -217,17 +187,11 @@ Four questions we answered with numbers before trusting the design:
 | How much disk do we need? | **≈ 118 GB / day** | Camera bitrate × 24 h, plus a 25% margin |
 | Can the switch power both cameras? | **16.25 W** | 2 cameras × 6.5 W, plus a 25% margin |
 
-<details>
-<summary>Show the calculation slides</summary>
-<p align="center"><img src="docs/slides/17-engineering-checks.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/18-calculations.jpg" width="85%"></p>
-</details>
 
 ## 11. Testing and results
 
 We ran **eight experiments, one per requirement**, using held-out test data, rules fixed before testing, a second label reviewer, and every failure counted.
 
-<p align="center"><img src="docs/slides/19-experiments.jpg" width="85%" alt="Experiments"></p>
 
 | Result | Value | Target |
 |---|---|---|
@@ -237,14 +201,10 @@ We ran **eight experiments, one per requirement**, using held-out test data, rul
 | Time to an ID | **2.0 s** longest wait, 0 of 135 late | ≤ 3 s alert budget |
 | Software | **579** automated tests passing | — |
 
-<p align="center"><img src="docs/slides/20-results.jpg" width="85%" alt="Results"></p>
+<p align="center"><img src="docs/diagrams/results.png" width="100%" alt="Results"></p>
 
 How each number was measured is explained in [docs/TECHNICAL.md](docs/TECHNICAL.md#how-the-results-were-measured).
 
-<details>
-<summary>Each requirement and its evidence</summary>
-<p align="center"><img src="docs/slides/21-evidence.jpg" width="85%"></p>
-</details>
 
 ## 12. Impact, ethics and next steps
 
@@ -259,12 +219,6 @@ How each number was measured is explained in [docs/TECHNICAL.md](docs/TECHNICAL.
 
 **Next:** secure cloud access, a faster edge AI box (Jetson), more cameras on bigger sites, real crowd density, a bigger identity test, and new alert types such as fire and smoke.
 
-<details>
-<summary>Show the impact, future work and conclusion slides</summary>
-<p align="center"><img src="docs/slides/22-impact.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/23-future.jpg" width="85%"></p>
-<p align="center"><img src="docs/slides/24-conclusion.jpg" width="85%"></p>
-</details>
 
 ## 13. Repository layout
 
@@ -283,7 +237,7 @@ NABEEH/                      main application
 ├── eval/                    evaluation scripts (tracking, search, density)
 └── tools/                   verification tools
 ai_vision/                   DIFFER appearance encoder + unmodified DIFFER files (Apache-2.0)
-docs/                        final presentation, slides, diagrams, technical deep dive
+docs/                        diagrams, technical deep dive, final presentation (PDF)
 media/                       screenshots and the demo preview
 brand/                       NABEEH logo and banner
 ```
